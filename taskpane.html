@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>감사 패널</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+:root{--green:#107c41;--greenD:#0b5c30;--greenL:#e9f5ee;--greenB:#b7dfc6;--text:#242424;--sub:#616161;--faint:#9e9e9e;--line:#e0e0e0;--hair:#efefef;--soft:#f7f7f7;--red:#c50f1f;--redL:#fdeeee;--redB:#f3c5c9;--amber:#a56a00;--amberL:#fff4ce}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Segoe UI Variable Text","Segoe UI","Malgun Gothic","맑은 고딕",sans-serif;font-size:12.5px;line-height:1.4;color:var(--text);background:#fff;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-offset:-2px;border-radius:4px}
+svg{display:block}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+main::-webkit-scrollbar,.chips::-webkit-scrollbar{width:10px;height:0}
+main::-webkit-scrollbar-thumb{background:#c8c8c8;border:3px solid #fff;border-radius:10px}
+main::-webkit-scrollbar-thumb:hover{background:#a0a0a0}
+
+/* 머리글 */
+.hd{background:var(--green);color:#fff;padding:10px 6px 10px 12px;display:flex;align-items:center;gap:10px;flex:none;position:relative}
+.hd .mk{width:26px;height:26px;border-radius:5px;background:rgba(255,255,255,.16);display:grid;place-items:center;flex:none}
+.hd .mk svg{width:15px;height:15px}
+.hd .ttl{flex:1;min-width:0}
+.hd .ttl b{display:block;font-size:13.5px;font-weight:600;line-height:1.25}
+.hd .ttl span{display:block;font-size:11px;opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd button{width:32px;height:32px;border-radius:4px;display:grid;place-items:center;flex:none}
+.hd button:hover{background:rgba(255,255,255,.14)}.hd button:active{background:rgba(255,255,255,.24)}
+.hd button svg{width:16px;height:16px}
+.load{position:absolute;left:0;right:0;bottom:0;height:2px;overflow:hidden;opacity:0}
+.load.on{opacity:1}
+.load i{position:absolute;top:0;bottom:0;width:40%;background:#fff;animation:slide 1s ease-in-out infinite}
+@keyframes slide{from{left:-40%}to{left:100%}}
+.demo{background:var(--amberL);color:#6b4a00;font-size:11px;padding:5px 12px;flex:none}
+
+/* 탭 */
+.pv{display:flex;gap:2px;padding:0 6px;border-bottom:1px solid var(--line);flex:none}
+.pv button{padding:9px 10px 8px;color:var(--sub);position:relative;border-radius:4px 4px 0 0}
+.pv button:hover{background:var(--soft);color:var(--text)}
+.pv button.on{color:var(--text);font-weight:600}
+.pv button.on:after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--green)}
+.pv button i{font-style:normal;font-weight:600;font-size:10.5px;margin-left:5px;padding:0 5px;border-radius:8px;background:var(--red);color:#fff;line-height:15px;display:inline-block;vertical-align:1px}
+
+main{flex:1;overflow:auto}
+.view{display:none}.view.on{display:block}
+
+/* 요약 */
+.kp{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:8px;padding:12px 12px 0}
+.kp div{border:1px solid var(--line);border-radius:6px;padding:8px 10px 7px;background:#fff}
+.kp span{display:flex;align-items:center;gap:5px;color:var(--sub);font-size:11px}
+.kp span svg{width:12px;height:12px}
+.kp b{display:block;font-size:24px;font-weight:600;line-height:1.15;letter-spacing:-.02em;margin-top:2px}
+.kp .bad{border-color:var(--redB);background:var(--redL)}
+.kp .bad b,.kp .bad span{color:var(--red)}
+.kp .bad.zero{border-color:var(--greenB);background:var(--greenL)}
+.kp .bad.zero b,.kp .bad.zero span{color:var(--green)}
+.rate{display:flex;align-items:center;gap:8px;padding:10px 12px 12px;color:var(--sub);font-size:11px}
+.rate .bar{flex:1;display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--line);gap:1px}
+.rate .bar i{display:block;height:100%;transition:flex-basis .5s cubic-bezier(.2,.8,.2,1)}
+.rate .a{background:var(--green)}.rate .b{background:var(--red)}
+.rate b{color:var(--text);font-weight:600}
+
+/* 거르기 */
+.tools{background:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2;padding:8px 12px}
+.srch{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 8px;height:28px;color:var(--sub)}
+.srch:focus-within{border-bottom:2px solid var(--green)}
+.srch svg{width:13px;height:13px;flex:none}
+.srch input{flex:1;min-width:0;border:0;outline:0;font:inherit;background:none;color:var(--text)}
+.srch button{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:var(--sub)}
+.srch button:hover{background:var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{flex:none;border:1px solid #d1d1d1;background:#fff;border-radius:12px;padding:1px 10px 2px;color:var(--sub);white-space:nowrap}
+.chip:hover{background:var(--soft);color:var(--text)}
+.chip.on{background:var(--greenL);border-color:var(--green);color:var(--greenD);font-weight:600}
+.chip i{font-style:normal;margin-left:5px;opacity:.75}
+
+/* 묶음과 줄 */
+.gh{display:flex;align-items:center;gap:6px;width:100%;padding:6px 12px 5px;font-size:11.5px;font-weight:600;color:var(--text);border-bottom:1px solid var(--line);background:#fafafa}
+.gh:hover{background:#f0f0f0}
+.gh svg{width:10px;height:10px;color:var(--sub);transition:transform .15s}
+.gh.shut svg{transform:rotate(-90deg)}
+.gh span:last-child{margin-left:auto;color:var(--sub);font-weight:400}
+.gb.shut{display:none}
+.it{display:grid;grid-template-columns:16px 1fr auto;gap:3px 8px;width:100%;padding:8px 12px 9px 9px;border-bottom:1px solid var(--hair);border-left:3px solid transparent;align-items:start;position:relative}
+.it:hover{background:var(--soft)}
+.it.cur{background:var(--greenL);border-left-color:var(--green)}
+.it .ic{color:var(--red);margin-top:1px}
+.it .ic svg{width:16px;height:16px}
+.it .d{line-height:1.42;word-break:keep-all}
+.ref{grid-column:2;justify-self:start;font-family:Consolas,"Cascadia Mono","Malgun Gothic",monospace;font-size:10.5px;color:var(--greenD);background:#fff;border:1px solid var(--greenB);border-radius:3px;padding:0 5px;line-height:16px}
+.it .x{grid-row:1/3;grid-column:3;align-self:center;text-align:right;white-space:nowrap;min-width:92px}
+.it .x small{display:block;color:var(--sub);font-size:10.5px}
+.it .x b{display:block;font-weight:600;color:var(--red)}
+.it .x u{display:block;height:3px;margin-top:3px;background:var(--redL);border-radius:2px;position:relative;text-decoration:none}
+.it .x em{font-style:normal;display:inline-block;border:1px solid var(--line);border-radius:3px;padding:0 6px;color:var(--sub);font-size:11px;line-height:17px}
+.it .go{grid-column:2;grid-row:2;justify-self:end;align-self:center;color:var(--green);font-size:11px;opacity:0;transition:opacity .12s;display:flex;align-items:center;gap:3px}
+.it .go svg{width:11px;height:11px}
+.it:hover .go,.it:focus-visible .go{opacity:1}
+.it .ref{grid-row:2}
+mark{background:#fff2a8;color:inherit;border-radius:2px}
+.it .x u:after{content:"";position:absolute;right:0;top:0;bottom:0;width:var(--w,0%);background:var(--red);border-radius:2px;opacity:.7}
+
+/* 주석 표 */
+.th,.nr{display:grid;grid-template-columns:16px 46px 1fr 34px 34px 38px;gap:7px;align-items:center;padding:0 12px 0 9px}
+.th{background:var(--soft);border-bottom:1px solid var(--line);color:var(--sub);font-size:11px;font-weight:600;height:28px;position:sticky;top:0;z-index:2;padding-left:12px}
+.th span:nth-child(n+4),.nr span:nth-child(n+4){text-align:right}
+.nr{width:100%;height:36px;border-bottom:1px solid var(--hair);border-left:3px solid transparent}
+.nr:hover{background:var(--soft)}
+.nr:active{background:var(--greenL);border-left-color:var(--green)}
+.nr .st svg{width:14px;height:14px}
+.nr .st{color:var(--amber)}.nr.done .st{color:var(--green)}.nr.bad .st{color:var(--red)}
+.nr .nm{font-weight:600}
+.nr .pb{height:6px;border-radius:3px;background:var(--line);display:block;overflow:hidden}
+.nr .pb i{display:block;height:100%;background:var(--green);border-radius:3px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.nr .pc{color:var(--sub)}
+.tag{display:inline-block;min-width:20px;text-align:center;border-radius:3px;padding:0 4px;line-height:17px;font-weight:600;font-size:11px}
+.tag.e{background:var(--amberL);color:var(--amber)}.tag.f{background:var(--redL);color:var(--red)}
+.nr .z{color:#c4c4c4}
+.nr.done .nm{font-weight:400;color:var(--sub)}
+.tf{display:flex;justify-content:space-between;padding:8px 12px;color:var(--sub);font-size:11px}
+.nbar{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid var(--line)}
+.nbar b{font-weight:600}
+.sw{display:flex;align-items:center;gap:7px;color:var(--sub)}
+.sw i{width:32px;height:16px;border-radius:8px;border:1px solid #8a8a8a;position:relative;transition:background .15s,border-color .15s}
+.sw i:after{content:"";position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#616161;transition:left .15s,background .15s}
+.sw[aria-pressed=true] i{background:var(--green);border-color:var(--green)}
+.sw[aria-pressed=true] i:after{left:18px;background:#fff}
+.view.on{animation:fade .16s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.kp b.flash{animation:flash 1.1s ease-out}
+@keyframes flash{0%{background:#fff2a8}100%{background:transparent}}
+.copy{margin-left:auto;border:1px solid #d1d1d1;border-radius:4px;padding:1px 8px 2px;color:var(--sub);font-size:11px}
+.copy:hover{background:var(--soft);color:var(--text)}
+
+/* 금액 */
+.sel{padding:14px 12px 12px}
+.sel .cap{color:var(--sub);font-size:11.5px;display:flex;align-items:center;gap:6px}
+.sel .sum{font-size:26px;font-weight:600;letter-spacing:-.02em;margin-top:3px;word-break:break-all;line-height:1.15}
+.sb{display:grid;grid-template-columns:1fr 1fr;margin:0 12px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.sb div{display:flex;flex-direction:column;padding:6px 10px 7px;border-bottom:1px solid var(--hair);border-right:1px solid var(--hair)}
+.sb div:nth-child(2n){border-right:0}
+.sb div:nth-last-child(-n+2){border-bottom:0}
+.sb span{color:var(--sub);font-size:11px}
+.sb b{font-weight:600;font-size:13px;word-break:break-all}
+.lab{padding:16px 12px 6px;font-weight:600}
+.find{display:flex;gap:6px;padding:0 12px}
+.find input{flex:1;min-width:0;font:inherit;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:5px 8px;text-align:right;height:30px}
+.find input:focus{border-bottom:2px solid var(--green);outline:0}
+.find button{background:var(--green);color:#fff;border-radius:4px;padding:0 16px;font-weight:600;height:30px}
+.find button:hover{background:var(--greenD)}
+.pre{display:flex;gap:6px;padding:8px 12px 12px}
+.pre button{border:1px solid #d1d1d1;border-radius:4px;padding:1px 9px 2px;color:var(--sub);font-size:11.5px}
+.pre button:hover{background:var(--soft);color:var(--text)}
+.hit{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;width:100%;padding:6px 12px 6px 9px;border-bottom:1px solid var(--hair);border-left:3px solid transparent}
+.hit:hover{background:var(--soft)}
+.hit:active{background:var(--greenL);border-left-color:var(--green)}
+.hit .ref{grid-column:auto}
+.hit b{font-weight:600;text-align:right;padding:2px 6px;background:linear-gradient(to left,#cfe8d8 var(--w,0%),transparent var(--w,0%));border-radius:2px}
+.empty{color:var(--sub);padding:28px 14px;text-align:center;line-height:1.7}
+.empty svg{width:28px;height:28px;margin:0 auto 6px;color:var(--green)}
+
+/* 상태 표시줄 */
+.stat{flex:none;display:flex;align-items:center;gap:6px;padding:4px 12px;background:var(--soft);border-top:1px solid var(--line);color:var(--sub);font-size:11px}
+.stat i{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none}
+.stat i.busy{background:var(--amber)}
+.stat span:nth-child(2){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (prefers-reduced-motion:reduce){.view.on,.kp b.flash{animation:none}.rate .bar i,.nr .pb i,.gh svg{transition:none}.load i{animation:none;width:100%}}
+</style>
+</head>
+<body>
+<div class="hd">
+  <div class="mk"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="12" height="12" rx="1.500"/><path d="M2 6h12M6 6v8"/><path d="M8.500 10.200l1.400 1.400 2.300-2.600"/></svg></div>
+  <div class="ttl"><b>감사 패널</b><span id="file">정산표를 읽는 중</span></div>
+  <button id="reload" title="정산표 다시 읽기" aria-label="정산표 다시 읽기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"><path d="M13.500 8a5.500 5.500 0 1 1-1.700-4"/><path d="M13.500 2.500V5H11"/></svg></button>
+  <div class="load" id="load"><i></i></div>
+</div>
+<div class="demo" id="demo" hidden>미리보기입니다. 숫자는 예시입니다.</div>
+<div class="pv" id="pv">
+  <button data-v="chk" class="on">검증<i class="num" id="pvF" hidden></i></button>
+  <button data-v="notes">주석</button>
+  <button data-v="amt">금액</button>
+</div>
+<main>
+  <section class="view on" id="v-chk">
+    <div class="kp">
+      <div class="bad" id="kFb"><span><svg viewBox="0 0 12 12" fill="currentColor"><path d="M6 0a6 6 0 1 0 0 12A6 6 0 0 0 6 0Zm-.650 3h1.300v3.800h-1.300V3ZM6 9.300a.800.800 0 1 1 0-1.600.800.800 0 0 1 0 1.600Z"/></svg>불일치</span><b class="num" id="kF">0</b></div>
+      <div><span>일치</span><b class="num" id="kT">0</b></div>
+      <div><span>빈 입력칸</span><b class="num" id="kE">0</b></div>
+    </div>
+    <div class="rate"><span>일치율</span><div class="bar"><i class="a" id="mA" style="flex-basis:0%"></i><i class="b" id="mB" style="flex-basis:0%"></i></div><b class="num" id="pct">0%</b></div>
+    <div class="tools" id="tools"><label class="srch"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"><circle cx="7" cy="7" r="4.500"/><path d="M10.500 10.500L14 14"/></svg><input id="q" placeholder="검증 내용 찾기" aria-label="검증 내용 찾기"><button id="qx" hidden aria-label="찾기 지우기"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" style="width:8px;height:8px"><path d="M2 2l6 6M8 2l-6 6"/></svg></button></label><div class="chips" id="chips"></div></div>
+    <div id="failList"></div>
+  </section>
+  <section class="view" id="v-notes">
+    <div class="nbar"><b id="nSum"></b><button class="sw" id="sw" aria-pressed="false">남은 주석만<i></i></button></div>
+    <div class="th"><span></span><span>주석</span><span>채움</span><span></span><span>빈칸</span><span>불일치</span></div>
+    <div id="noteList"></div>
+    <div class="tf"><span>줄을 누르면 그 주석의 첫 빈 입력칸으로 갑니다</span></div>
+  </section>
+  <section class="view" id="v-amt">
+    <div class="sel"><div class="cap">선택한 범위<span class="ref" id="selAddr" hidden></span><button class="copy" id="copy">합계 복사</button></div><div class="sum num" id="sSum">0</div></div>
+    <div class="sb">
+      <div><span>개수</span><b class="num" id="sN">0</b></div><div><span>평균</span><b class="num" id="sAvg">0</b></div>
+      <div><span>양수 합</span><b class="num" id="sPos">0</b></div><div><span>음수 합</span><b class="num" id="sNeg">0</b></div>
+      <div><span>최대</span><b class="num" id="sMax">0</b></div><div><span>최소</span><b class="num" id="sMin">0</b></div>
+    </div>
+    <div class="lab">이 금액 이상인 칸 찾기</div>
+    <div class="find"><input id="thr" class="num" inputmode="numeric" value="100,000,000" aria-label="기준 금액"><button id="thrGo">찾기</button></div>
+    <div class="pre" id="pre"><button data-t="10000000">1천만</button><button data-t="100000000">1억</button><button data-t="1000000000">10억</button></div>
+    <div id="hits"></div>
+  </section>
+</main>
+<div class="stat"><i id="led"></i><span id="msg">준비</span><span class="num" id="stamp"></span></div>
+
+<script>
+"use strict";
+var S = {checks:[], notes:[], t:0, f:0, e:0, err:0, file:"", grp:"", q:"", left:false, prevF:null, sel:null, inExcel:false};
+var $ = function(id){return document.getElementById(id);};
+var fmt = function(n){return (Math.round(n)).toLocaleString("ko-KR");};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function colName(i){var s="";i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}
+
+/* ---------- 정산표 읽기 ---------- */
+var REF = /(?:'([^']+)'|([A-Za-z0-9_.\uAC00-\uD7A3]+))!\$?([A-Z]{1,3})\$?(\d+)/;
+var TAG = /^T\d+\.\d+$/;
+async function readBook(){
+  await Excel.run(async function(ctx){
+    var wb = ctx.workbook; wb.load("name");
+    var sheets = wb.worksheets; sheets.load("items/name");
+    await ctx.sync();
+    S.file = wb.name;
+    var names = sheets.items.map(function(s){return s.name;});
+    var chkName = names.filter(function(n){return n.replace(/\s/g,"").toLowerCase()==="검증sheet";})[0];
+    S.checks=[]; S.t=0; S.f=0; S.err=0;
+    if(chkName){
+      var ur = wb.worksheets.getItem(chkName).getUsedRange(); ur.load("values,formulas,rowIndex,columnIndex");
+      await ctx.sync();
+      var v=ur.values, fm=ur.formulas;
+      for(var i=0;i<v.length;i++) for(var j=0;j<v[i].length;j++){
+        var x=v[i][j];
+        if(typeof x!=="boolean"){ if(typeof x==="string" && /^#(REF|N\/A|VALUE|NAME|DIV)/.test(x)) S.err++; continue; }
+        if(x) S.t++; else S.f++;
+        var lab="";
+        for(var k=j-1;k>=0 && j-k<=14;k--){var y=v[i][k]; if(y!=="" && typeof y!=="boolean"){lab=String(y);break;}}
+        if(/^\d+(-\d+)?$/.test(lab)) lab="주석 "+lab;
+        var desc=(j+1<v[i].length && typeof v[i][j+1]==="string")?v[i][j+1]:"";
+        var sh=chkName, ad=colName(ur.columnIndex+j)+(ur.rowIndex+i+1);
+        var m=REF.exec(String(fm[i][j]));
+        if(m){sh=m[1]||m[2]; ad=m[3]+m[4];}
+        var diff="", dm=/\/\s*차이\s*(-?[\d,]+)/.exec(desc);
+        if(dm){diff=dm[1]; desc=desc.replace(/\s*\/\s*차이\s*-?[\d,]+/,"");}
+        S.checks.push({ok:x, lab:lab||"기타", desc:desc||"(설명 없음)", diff:diff, sh:sh, ad:ad});
+      }
+    }
+    var probes = names.map(function(n){var r=wb.worksheets.getItem(n).getUsedRangeOrNullObject(true); r.load("values,numberFormat,rowIndex,columnIndex,isNullObject"); return {n:n,r:r};});
+    await ctx.sync();
+    S.notes=[]; S.e=0;
+    probes.forEach(function(p){
+      if(p.r.isNullObject || p.r.columnIndex!==0) return;
+      var v=p.r.values, nf=p.r.numberFormat, tot=0, emp=0, first="", tagged=false;
+      for(var i=0;i<v.length;i++){
+        if(!TAG.test(String(v[i][0]))) continue;
+        tagged=true;
+        for(var j=1;j<v[i].length;j++){
+          var f=nf[i][j];
+          if(f==="General"||f==="@"||f==="") continue;
+          if(v[i][j]===""){emp++; if(!first) first=colName(j)+(p.r.rowIndex+i+1);}
+          else if(typeof v[i][j]==="number") tot++;
+        }
+      }
+      if(!tagged) return;
+      var bad=S.checks.filter(function(x){return !x.ok && x.sh===p.n;}).length;
+      S.notes.push({n:p.n, fill:tot, emp:emp, first:first, bad:bad});
+      S.e+=emp;
+    });
+  });
+}
+async function go(sh, ad){
+  if(!S.inExcel) return;
+  try{
+    await Excel.run(async function(ctx){
+      var ws=ctx.workbook.worksheets.getItem(sh); ws.activate(); ws.getRange(ad).select(); await ctx.sync();
+    });
+  }catch(e){ $("msg").textContent="'"+sh+"' 시트를 찾지 못했습니다. 다시 읽어 주세요."; }
+}
+async function readSel(){
+  if(!S.inExcel) return;
+  try{
+    await Excel.run(async function(ctx){
+      var r=ctx.workbook.getSelectedRange(); r.load("address,cellCount,rowIndex,columnIndex");
+      await ctx.sync();
+      if(r.cellCount>200000){ S.sel={addr:r.address,big:true,cells:[]}; return; }
+      r.load("values"); var ws=r.worksheet; ws.load("name"); await ctx.sync();
+      var cells=[];
+      r.values.forEach(function(row,i){row.forEach(function(x,j){ if(typeof x==="number") cells.push({v:x, ad:colName(r.columnIndex+j)+(r.rowIndex+i+1)}); });});
+      S.sel={addr:r.address, sh:ws.name, cells:cells};
+    });
+  }catch(e){ S.sel=null; }
+  drawSel();
+}
+
+/* ---------- 그리기 ---------- */
+var IC={err:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm-.750 3.500h1.500V9h-1.500V4.500ZM8 12a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>',
+  ok:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm3.300 5.300-3.800 4.200a.700.700 0 0 1-1 .050L4.700 8.800l.950-1 1.300 1.200 3.300-3.650 1.050.950Z"/></svg>',
+  dot:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.600"><circle cx="8" cy="8" r="6"/><path d="M8 4.500V8l2.300 1.500" stroke-linecap="round"/></svg>',
+  go:'<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 9.500l7-7M4.500 2.500h5v5"/></svg>',
+  chev:'<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.500l3 3 3-3"/></svg>'};
+var SHUT={};
+function labKey(a){var m=/^주석\s*([\d.]+)/.exec(a); return m? parseFloat(m[1]) : -1;}
+function toNum(s){var n=parseFloat(String(s).replace(/,/g,"")); return isNaN(n)?0:Math.abs(n);}
+function failGroups(){
+  var g={}, order=[];
+  S.checks.forEach(function(x){ if(x.ok) return; if(!g[x.lab]){g[x.lab]=[];order.push(x.lab);} g[x.lab].push(x); });
+  order.sort(function(a,b){return labKey(a)-labKey(b);});
+  return {g:g, order:order};
+}
+function draw(){
+  $("file").textContent = S.file || "열린 정산표 없음";
+  var d=new Date(); $("stamp").textContent=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+" 기준";
+  var tot=S.t+S.f;
+  var delta="";
+  if(S.prevF!==null && S.prevF!==S.f){ delta=", 불일치 "+S.prevF+"에서 "+S.f+"(으)로"; $("kF").classList.remove("flash"); void $("kF").offsetWidth; $("kF").classList.add("flash"); }
+  S.prevF=S.f;
+  $("msg").textContent = !tot? "검증sheet 없음" : "검증 "+fmt(tot)+"개 읽음"+delta+(S.err? ", 오류 칸 "+S.err+"개":"");
+  $("kF").textContent=fmt(S.f); $("kT").textContent=fmt(S.t); $("kE").textContent=fmt(S.e);
+  $("kFb").classList.toggle("zero", !S.f && tot>0);
+  $("pvF").hidden=!S.f; $("pvF").textContent=S.f;
+  $("pct").textContent=(tot? Math.floor(S.t/tot*1000)/10 : 0)+"%";
+  $("mA").style.flexBasis=(tot?S.t/tot*100:0)+"%"; $("mB").style.flexBasis=(tot?S.f/tot*100:0)+"%";
+  var G=failGroups();
+  if(S.grp && !G.g[S.grp]) S.grp="";
+  $("tools").hidden=!S.f;
+  $("chips").innerHTML='<button class="chip'+(S.grp?"":" on")+'" data-k="">전체<i class="num">'+S.f+'</i></button>'+G.order.map(function(k){return '<button class="chip'+(S.grp===k?" on":"")+'" data-k="'+esc(k)+'">'+esc(k)+'<i class="num">'+G.g[k].length+'</i></button>';}).join("");
+  drawFails(); drawNotes();
+}
+function hl(t){
+  var q=S.q.trim(); if(!q) return esc(t);
+  var i=t.toLowerCase().indexOf(q.toLowerCase()); if(i<0) return esc(t);
+  return esc(t.slice(0,i))+"<mark>"+esc(t.slice(i,i+q.length))+"</mark>"+esc(t.slice(i+q.length));
+}
+function drawFails(){
+  var tot=S.t+S.f, G=failGroups(), q=S.q.trim().toLowerCase();
+  if(!tot){ $("failList").innerHTML='<div class="empty">이 파일에는 검증sheet 가 없습니다.<br>DSD 주석 세팅을 한 정산표에서 열어 주세요.</div>'; return; }
+  if(!S.f){ $("failList").innerHTML='<div class="empty">'+IC.ok+'검증 '+fmt(tot)+'개가 모두 맞습니다.</div>'; return; }
+  var mx=0; S.checks.forEach(function(x){ if(!x.ok) mx=Math.max(mx,toNum(x.diff)); });
+  var keys=S.grp? [S.grp] : G.order, shown=0;
+  var h = keys.map(function(k){
+    var rows=G.g[k].filter(function(x){return !q || (x.desc+" "+x.lab+" "+x.sh+"!"+x.ad).toLowerCase().indexOf(q)>=0;});
+    if(!rows.length) return "";
+    shown+=rows.length;
+    var shut=(SHUT[k] && !q)?" shut":"";
+    return '<button class="gh'+shut+'" data-g="'+esc(k)+'" aria-expanded="'+(shut?"false":"true")+'">'+IC.chev+'<span>'+esc(k)+'</span><span class="num">'+rows.length+'건</span></button><div class="gb'+shut+'">'+rows.map(function(x){
+      var w=mx? Math.max(4,Math.round(Math.sqrt(toNum(x.diff)/mx)*100)) : 0;
+      return '<button class="it" data-sh="'+esc(x.sh)+'" data-ad="'+esc(x.ad)+'"><span class="ic">'+IC.err+'</span><span class="d">'+hl(x.desc)+'</span>'+(x.diff? '<span class="x num"><small>차이</small><b>'+esc(x.diff)+'</b><u style="--w:'+w+'%"></u></span>':'<span class="x"><em>확인 필요</em></span>')+'<span class="ref">'+esc(x.sh)+'!'+esc(x.ad)+'</span><span class="go">이동'+IC.go+'</span></button>';
+    }).join("")+'</div>';
+  }).join("");
+  $("failList").innerHTML = shown? h : '<div class="empty">\''+esc(S.q.trim())+'\'에 맞는 검증이 없습니다.</div>';
+}
+function drawNotes(){
+  if(!S.notes.length){ $("noteList").innerHTML='<div class="empty">주석 시트를 찾지 못했습니다.</div>'; $("nSum").textContent=""; return; }
+  var done=S.notes.filter(function(n){return n.emp===0 && n.bad===0;}).length;
+  var list=S.notes.filter(function(n){return !S.left || n.emp || n.bad;});
+  $("noteList").innerHTML = !list.length? '<div class="empty">'+IC.ok+'남은 주석이 없습니다.</div>' : list.map(function(n){
+    var tot=n.fill+n.emp, p=tot? Math.floor(n.fill/tot*100):100, ok=(n.emp===0 && n.bad===0);
+    return '<button class="nr'+(ok?" done":n.bad?" bad":"")+'" data-sh="'+esc(n.n)+'" data-ad="'+esc(n.first||"A1")+'"><span class="st">'+(ok?IC.ok:n.bad?IC.err:IC.dot)+'</span><span class="nm">'+(/^\d/.test(n.n)?"주석 ":"")+esc(n.n)+'</span><span class="pb"><i style="width:'+p+'%"></i></span><span class="num pc">'+p+'%</span><span class="num">'+(n.emp? '<em class="tag e" style="font-style:normal">'+n.emp+'</em>':'<span class="z">0</span>')+'</span><span class="num">'+(n.bad? '<em class="tag f" style="font-style:normal">'+n.bad+'</em>':'<span class="z">0</span>')+'</span></button>';
+  }).join("");
+  $("nSum").textContent="주석 "+S.notes.length+"개 중 "+done+"개 완료";
+}
+function drawSel(){
+  var c=(S.sel&&S.sel.cells)||[], s=0,pos=0,neg=0,mx=null,mn=null;
+  c.forEach(function(x){s+=x.v; if(x.v>0)pos+=x.v; else neg+=x.v; if(mx===null||x.v>mx)mx=x.v; if(mn===null||x.v<mn)mn=x.v;});
+  $("selAddr").hidden=!S.sel; $("selAddr").textContent = S.sel? (S.sel.big? "범위가 너무 큽니다": String(S.sel.addr).replace(/^.*!/,"")) : "";
+  $("sSum").textContent=fmt(s); $("sN").textContent=fmt(c.length); $("sAvg").textContent=c.length?fmt(s/c.length):"0";
+  $("sPos").textContent=fmt(pos); $("sNeg").textContent=fmt(neg); $("sMax").textContent=mx===null?"0":fmt(mx); $("sMin").textContent=mn===null?"0":fmt(mn);
+}
+function findBig(){
+  var t=parseFloat($("thr").value.replace(/[^\d.]/g,""))||0, c=(S.sel&&S.sel.cells)||[];
+  var hit=c.filter(function(x){return Math.abs(x.v)>=t && t>0;}).sort(function(a,b){return Math.abs(b.v)-Math.abs(a.v);});
+  var mx=hit.length? Math.abs(hit[0].v):1;
+  $("hits").innerHTML = hit.length? '<div class="gh" style="cursor:default"><span>'+hit.length+'칸'+(hit.length>60?" 중 큰 순서로 60칸":"")+'</span><span>금액</span></div>'+hit.slice(0,60).map(function(x){return '<button class="hit" data-sh="'+esc(S.sel.sh||"")+'" data-ad="'+x.ad+'"><span class="ref">'+x.ad+'</span><b class="num" style="--w:'+Math.round(Math.abs(x.v)/mx*100)+'%">'+fmt(x.v)+'</b></button>';}).join("") : '<div class="empty">해당하는 칸이 없습니다.</div>';
+}
+async function refresh(){
+  $("load").classList.add("on"); $("led").classList.add("busy"); $("msg").textContent="정산표를 읽는 중";
+  try{ if(S.inExcel){ await readBook(); } draw(); }
+  catch(e){ $("msg").textContent="읽지 못했습니다: "+(e.message||e); }
+  $("load").classList.remove("on"); $("led").classList.remove("busy");
+}
+
+/* ---------- 이벤트 ---------- */
+$("pv").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b) return;
+  document.querySelectorAll("#pv button").forEach(function(x){x.classList.toggle("on",x===b);});
+  document.querySelectorAll(".view").forEach(function(x){x.classList.toggle("on",x.id==="v-"+b.dataset.v);});
+  document.querySelector("main").scrollTop=0;
+  if(b.dataset.v==="amt") readSel();
+});
+document.querySelector("main").addEventListener("click",function(e){
+  var c=e.target.closest(".chip"); if(c){ S.grp=c.dataset.k; document.querySelectorAll(".chip").forEach(function(x){x.classList.toggle("on",x===c);}); drawFails(); return; }
+  var g=e.target.closest("button.gh"); if(g && g.dataset.g){ SHUT[g.dataset.g]=!SHUT[g.dataset.g]; g.classList.toggle("shut"); g.setAttribute("aria-expanded",SHUT[g.dataset.g]?"false":"true"); g.nextElementSibling.classList.toggle("shut"); return; }
+  var p=e.target.closest("#pre button"); if(p){ $("thr").value=Number(p.dataset.t).toLocaleString("ko-KR"); findBig(); return; }
+  var b=e.target.closest("[data-sh]"); if(!b || !b.dataset.sh) return;
+  document.querySelectorAll(".it.cur").forEach(function(x){x.classList.remove("cur");});
+  if(b.classList.contains("it")) b.classList.add("cur");
+  go(b.dataset.sh,b.dataset.ad);
+});
+$("q").addEventListener("input",function(e){S.q=e.target.value; $("qx").hidden=!S.q; drawFails();});
+$("qx").addEventListener("click",function(e){e.preventDefault(); S.q=""; $("q").value=""; $("qx").hidden=true; drawFails(); $("q").focus();});
+$("sw").addEventListener("click",function(){S.left=!S.left; $("sw").setAttribute("aria-pressed",S.left?"true":"false"); drawNotes();});
+$("copy").addEventListener("click",function(){
+  var t=$("sSum").textContent.replace(/,/g,""), b=$("copy");
+  var done=function(){b.textContent="복사됨"; setTimeout(function(){b.textContent="합계 복사";},1200);};
+  try{ navigator.clipboard.writeText(t).then(done,function(){fallback();}); }catch(e){ fallback(); }
+  function fallback(){ var a=document.createElement("textarea"); a.value=t; document.body.appendChild(a); a.select(); try{document.execCommand("copy"); done();}catch(e){} a.remove(); }
+});
+$("reload").addEventListener("click",refresh);
+$("thrGo").addEventListener("click",findBig);
+$("thr").addEventListener("keydown",function(e){ if(e.key==="Enter") findBig(); });
+$("thr").addEventListener("input",function(e){var n=e.target.value.replace(/[^\d]/g,""); e.target.value=n? Number(n).toLocaleString("ko-KR"):"";});
+
+function demo(){
+  $("demo").hidden=false; S.file="FY2026_예시회사_정산표_YE.xlsx"; S.e=37;
+  var F={"BS":[["자산총계 = 부채와자본총계(당기)","-624,422,920","검증sheet","F8"]],"CF":[["현금흐름표 기말의 현금 = 재무상태표 현금및현금성자산(당기말)","624,422,920","검증sheet","L14"]],
+    "주석 5":[["감가상각비 합계 = 판관비 + 제조원가 감가상각비(당기)","-501,334,134","5","M17"],["유형자산 취득 합계 = 현금흐름표 유형자산의 취득(당기)","-2,500,411,012","5","M11"],["건물 감가상각누계액: 기초 + 감가상각비 + 처분 = 기말(당기)","","5","M19"]],
+    "주석 9":[["퇴직급여설정액 = 퇴직급여(판관비 + 제조원가) - 확정기여형 납입액(당기)","-61,977,039","9","E11"],["퇴직급여지급액 = 현금흐름표 퇴직금의 지급(당기)","91,892,187","9","E10"]],
+    "주석 14":[["법인세비용 = 손익계산서 법인세비용(당기)","-38","14","H9"]],"주석 19":[["특수관계자 매출 합계 ≤ 손익계산서 매출액","","19","G15"]]};
+  var N=[["BS",8],["IS",6],["CE",4],["CF",5],["주석 3",4],["주석 4",6],["주석 5",22],["주석 6",5],["주석 8",9],["주석 9",8],["주석 10",4],["주석 12",5],["주석 13",6],["주석 14",12],["주석 15",6],["주석 17",3],["주석 19",10],["주석 20",6]];
+  S.checks=[];
+  N.forEach(function(a){var fs=F[a[0]]||[], pos={}; fs.forEach(function(f,i){pos[Math.floor((i+1)*a[1]/(fs.length+1))]=f;});
+    for(var i=0;i<a[1];i++){var f=pos[i]; S.checks.push(f? {ok:false,lab:a[0],desc:f[0],diff:f[1],sh:f[2],ad:f[3]} : {ok:true,lab:a[0],desc:"일치하는 검증",diff:"",sh:"검증sheet",ad:"A1"});}});
+  S.f=S.checks.filter(function(x){return !x.ok;}).length; S.t=S.checks.length-S.f;
+  S.notes=[{n:"1",fill:6,emp:0,bad:0},{n:"3",fill:4,emp:0,bad:0},{n:"4",fill:12,emp:0,bad:0},{n:"5",fill:58,emp:14,bad:3,first:"C11"},{n:"8",fill:16,emp:6,bad:0,first:"D9"},{n:"9",fill:8,emp:4,bad:2,first:"C10"},{n:"14",fill:21,emp:9,bad:1,first:"C7"},{n:"19",fill:10,emp:4,bad:1,first:"C8"},{n:"20",fill:5,emp:0,bad:0}];
+  S.sel={addr:"C10:L10",cells:[3941859000,4003181000,75176000,17210657000,713264000,107808000,136681000,161216000,555382000].map(function(v,i){return {v:v,ad:colName(2+i)+"10"};})};
+  draw(); drawSel();
+}
+
+if(typeof Office==="undefined"){ demo(); }
+else Office.onReady(function(info){
+  if(info.host!==Office.HostType.Excel){ demo(); return; }
+  S.inExcel=true;
+  refresh();
+  Excel.run(async function(ctx){
+    ctx.workbook.onSelectionChanged.add(function(){ if($("v-amt").classList.contains("on")) return readSel(); return Promise.resolve(); });
+    /* 정산표 값을 고치면 2초 뒤에 스스로 다시 읽는다 */
+    var timer=null;
+    ctx.workbook.worksheets.onChanged.add(function(){ clearTimeout(timer); timer=setTimeout(refresh,2000); return Promise.resolve(); });
+    await ctx.sync();
+  }).catch(function(){});
+});
+</script>
+</body>
+</html>
