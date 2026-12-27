@@ -225,7 +225,23 @@ function colName(i){var s="";i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode
 /* ---------- 정산표 읽기 ---------- */
 var REF = /(?:'([^']+)'|([A-Za-z0-9_.\uAC00-\uD7A3]+))!\$?([A-Z]{1,3})\$?(\d+)/;
 var TAG = /^T\d+\.\d+$/;
+async function readNotes(){
+  /* 칸에 달린 메모(검증 설명)를 읽는다. 지원하지 않는 엑셀이면 건너뛴다 */
+  var map={};
+  try{
+    if(!Office.context.requirements.isSetSupported("ExcelApi","1.18")) return map;
+    await Excel.run(async function(ctx){
+      var nc=ctx.workbook.notes; nc.load("items/content");
+      await ctx.sync();
+      var locs=nc.items.map(function(n){var r=n.getLocation(); r.load("address"); return r;});
+      await ctx.sync();
+      nc.items.forEach(function(n,i){ map[String(locs[i].address).replace(/'/g,"").replace(/\$/g,"")]=String(n.content||"").replace(/\s+/g," ").trim(); });
+    });
+  }catch(e){}
+  return map;
+}
 async function readBook(){
+  var NOTE=await readNotes();
   await Excel.run(async function(ctx){
     var wb = ctx.workbook; wb.load("name");
     var sheets = wb.worksheets; sheets.load("items/name");
@@ -248,7 +264,10 @@ async function readBook(){
         var desc=(j+1<v[i].length && typeof v[i][j+1]==="string")?v[i][j+1]:"";
         var sh=chkName, ad=colName(ur.columnIndex+j)+(ur.rowIndex+i+1);
         var m=REF.exec(String(fm[i][j]));
+        var here=sh+"!"+ad;
         if(m){sh=m[1]||m[2]; ad=m[3]+m[4];}
+        if(!desc) desc=NOTE[here]||NOTE[sh+"!"+ad]||"";
+        if(!lab && sh!==chkName) lab=/^\d/.test(sh)? "주석 "+sh : sh;
         var diff="", dm=/\/\s*차이\s*(-?[\d,]+)/.exec(desc);
         if(dm){diff=dm[1]; desc=desc.replace(/\s*\/\s*차이\s*-?[\d,]+/,"");}
         S.checks.push({ok:x, lab:lab||"기타", desc:desc||"(설명 없음)", diff:diff, sh:sh, ad:ad});
