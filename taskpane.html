@@ -270,6 +270,9 @@ async function readBook(){
         if(!lab && sh!==chkName) lab=/^\d/.test(sh)? "주석 "+sh : sh;
         var diff="", dm=/\/\s*차이\s*(-?[\d,]+)/.exec(desc);
         if(dm){diff=dm[1]; desc=desc.replace(/\s*\/\s*차이\s*-?[\d,]+/,"");}
+        desc=desc.replace(/\s*\/\s*차이\s*계산\s*불가\s*$/,"");
+        var nm=/^주석\s*(\d+(?:-\d+)?)/.exec(desc);
+        if(nm && (!lab || lab===sh)) lab="주석 "+nm[1];
         S.checks.push({ok:x, lab:lab||"기타", desc:desc||"(설명 없음)", diff:diff, sh:sh, ad:ad});
       }
     }
