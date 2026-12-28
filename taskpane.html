@@ -318,6 +318,7 @@ async function readSel(){
       var cells=[];
       r.values.forEach(function(row,i){row.forEach(function(x,j){ if(typeof x==="number") cells.push({v:x, ad:colName(r.columnIndex+j)+(r.rowIndex+i+1)}); });});
       S.sel={addr:r.address, sh:ws.name, cells:cells};
+      $("hits").innerHTML="";
     });
   }catch(e){ S.sel=null; }
   drawSel();
@@ -343,7 +344,7 @@ function draw(){
   var d=new Date(); $("stamp").textContent=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+" 기준";
   var tot=S.t+S.f;
   var delta="";
-  if(S.prevF!==null && S.prevF!==S.f){ delta=", 불일치 "+S.prevF+"에서 "+S.f+"(으)로"; $("kF").classList.remove("flash"); void $("kF").offsetWidth; $("kF").classList.add("flash"); }
+  if(S.prevF!==null && S.prevF!==S.f){ delta=", 불일치 "+S.prevF+"건에서 "+S.f+"건으로"; $("kF").classList.remove("flash"); void $("kF").offsetWidth; $("kF").classList.add("flash"); }
   S.prevF=S.f;
   $("msg").textContent = !tot? "검증sheet 없음" : "검증 "+fmt(tot)+"개 읽음"+delta+(S.err? ", 오류 칸 "+S.err+"개":"");
   $("kF").textContent=fmt(S.f); $("kT").textContent=fmt(S.t); $("kE").textContent=fmt(S.e);
