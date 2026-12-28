@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>감사 패널</title>
+<meta name="version" content="2026-12-28b">
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 <style>
 :root{--green:#107c41;--greenD:#0b5c30;--greenL:#e9f5ee;--greenB:#b7dfc6;--text:#242424;--sub:#616161;--faint:#9e9e9e;--line:#e0e0e0;--hair:#efefef;--soft:#f7f7f7;--red:#c50f1f;--redL:#fdeeee;--redB:#f3c5c9;--amber:#a56a00;--amberL:#fff4ce}
@@ -418,6 +419,17 @@ async function refresh(){
 }
 
 /* ---------- 이벤트 ---------- */
+/* 버튼은 누르는 순간 바로 작동시킨다(패널에서는 눌렀다 떼는 사이에 초점이 바뀌어 누름이 무시되는 때가 있다) */
+var lastDown=0;
+document.addEventListener("mousedown",function(e){
+  if(e.button!==0) return;
+  var b=e.target.closest("button"); if(!b || b.disabled) return;
+  lastDown=Date.now(); b.click();
+},true);
+document.addEventListener("click",function(e){
+  if(e.isTrusted && e.detail>0 && Date.now()-lastDown<800 && e.target.closest("button")){ e.stopPropagation(); e.preventDefault(); }
+},true);
+
 $("pv").addEventListener("click",function(e){
   var b=e.target.closest("button"); if(!b) return;
   document.querySelectorAll("#pv button").forEach(function(x){x.classList.toggle("on",x===b);});
