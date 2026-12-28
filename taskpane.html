@@ -167,7 +167,7 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
 
 /* 정리, 보조 단추 */
 .seg{display:inline-flex;border:1px solid #d1d1d1;border-radius:4px;overflow:hidden;flex:none}
-.seg button{padding:3px 11px 4px;color:var(--sub);font-size:11.5px}
+.seg button{padding:3px 8px 4px;white-space:nowrap;color:var(--sub);font-size:11.5px}
 .seg button+button{border-left:1px solid #d1d1d1}
 .seg button:hover{background:var(--soft);color:var(--text)}
 .seg button.on{background:var(--greenL);color:var(--greenD);font-weight:600}
@@ -245,7 +245,7 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
     <div id="hits"></div>
   </section>
   <section class="view" id="v-tidy">
-    <div class="zbar"><b>당기, 전기 모두 0 인 행</b><div class="seg" id="zScope"><button data-s="sheet" class="on">이 시트</button><button data-s="all">주석 전체</button></div></div>
+    <div class="zbar"><b>당기, 전기 모두 0 인 행</b><div class="seg" id="zScope"><button data-s="sheet" class="on">이 시트</button><button data-s="sel">선택 범위</button><button data-s="all">주석 전체</button></div></div>
     <div class="zsum"><b class="num" id="zN">0</b><span id="zInfo">행</span></div>
     <div class="act"><button class="pri" id="zHide" disabled>숨기기</button><button class="sec" id="zShow" disabled>다시 보이기</button></div>
     <div class="hint" id="zNote" hidden></div>
@@ -506,6 +506,16 @@ async function scanZero(){
   try{
     await Excel.run(async function(ctx){
       var wb=ctx.workbook, names=[];
+      if(S.zScope==="sel"){
+        /* 선택한 범위 안의 칸만 본다(옆에 다른 표가 붙어 있는 시트용). 과목 열까지 함께 선택해야 한다 */
+        var sr=wb.getSelectedRange(); sr.load("values,text,formulas,rowIndex,columnIndex,cellCount"); var sw=sr.worksheet; sw.load("name"); await ctx.sync();
+        S.zero=[]; S.zPend=0; S.zSelOne=(sr.cellCount<2);
+        if(!S.zSelOne) sr.values.forEach(function(row,i){
+          var cols=row.map(function(_,j){return j;});
+          if(zeroKind(row,sr.text[i],sr.formulas[i],cols)>0){ var lab=""; for(var j=0;j<row.length;j++){ if(typeof row[j]==="string" && row[j].trim() && row[j].trim()!=="-"){lab=row[j].trim(); break;} } S.zero.push({sh:sw.name,row:sr.rowIndex+i+1,lab:lab}); }
+        });
+        return;
+      }
       if(S.zScope==="all") names=S.notes.map(function(n){return n.n;});
       else{ var a=wb.worksheets.getActiveWorksheet(); a.load("name"); await ctx.sync(); names=[a.name]; }
       if(S.zMapFile!==S.file){
@@ -545,10 +555,10 @@ async function scanZero(){
 function drawZero(){
   var z=S.zero||[];
   $("zN").textContent=fmt(z.length);
-  $("zInfo").textContent = S.zScope==="all"? "행 (주석 시트 "+S.notes.length+"개)" : "행 (지금 시트)";
+  $("zInfo").textContent = S.zScope==="all"? "행 (주석 시트 "+S.notes.length+"개)" : S.zScope==="sel"? "행 (선택한 범위)" : "행 (지금 시트)";
   $("zHide").disabled=$("zShow").disabled=!z.length;
   $("zNote").hidden=!S.zPend; $("zNote").textContent=S.zPend? "빈 입력칸이 있어 아직 입력 전으로 보이는 "+S.zPend+"행은 뺐습니다." : "";
-  if(!z.length){ $("zList").innerHTML='<div class="empty">'+IC.ok+(S.zScope==="all" && !S.notes.length? "주석 시트를 찾지 못했습니다." : "당기, 전기가 모두 0 인 행이 없습니다.")+'</div>'; return; }
+  if(!z.length){ $("zList").innerHTML='<div class="empty">'+IC.ok+(S.zScope==="all" && !S.notes.length? "주석 시트를 찾지 못했습니다." : S.zScope==="sel" && S.zSelOne? "과목 열부터 금액 열까지 범위를 선택한 뒤 [선택 범위]를 다시 눌러 주세요." : S.zScope==="sel"? "선택한 범위에 0 인 행이 없습니다." : "당기, 전기가 모두 0 인 행이 없습니다.<br>옆에 다른 표가 붙은 시트는 표만 선택하고 [선택 범위]로 찾습니다.")+'</div>'; return; }
   $("zList").innerHTML='<div class="gh" style="cursor:default"><span>위치</span><span style="margin-left:auto;font-weight:400;color:var(--sub)">누르면 그 행으로 갑니다</span></div>'+z.slice(0,200).map(function(x){
     return '<button class="zr" data-sh="'+esc(x.sh)+'" data-ad="B'+x.row+'"><span class="ref">'+esc(x.sh)+'!'+x.row+'행</span><span>'+esc(x.lab)+'</span></button>'; }).join("")+(z.length>200? '<div class="hint" style="padding-top:8px">처음 200행만 보여 줍니다. 숨기기는 전체에 적용됩니다.</div>':'');
 }
@@ -567,7 +577,7 @@ async function setZeroHidden(hide){
       });
       await ctx.sync();
     });
-    $("msg").textContent = hide? "0 행 "+S.zero.length+"개를 숨겼습니다. [다시 보이기]로 되돌립니다." : "0 행 "+S.zero.length+"개를 다시 보이게 했습니다.";
+    $("msg").textContent = hide? "0 행 "+S.zero.length+"개를 숨겼습니다."+(S.zScope==="sel"? " 같은 행의 옆 표도 함께 숨겨집니다.":" [다시 보이기]로 되돌립니다.") : "0 행 "+S.zero.length+"개를 다시 보이게 했습니다.";
   }catch(e){ $("msg").textContent="바꾸지 못했습니다: "+(e.message||e); }
 }
 async function unhideAll(){
