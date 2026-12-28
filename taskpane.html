@@ -268,6 +268,13 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
       <div class="hint" id="smpInfo" style="padding-top:8px" hidden></div>
       <div id="smpList"></div>
     </div>
+    <div class="sect">
+      <div class="lab row"><span>MUS 조서 만들기</span></div>
+      <div class="hint" style="padding-bottom:6px">원장에서 금액 열을 제목 줄과 합계 줄을 빼고 선택한 뒤 누릅니다. 이 파일에 표본크기, MUS 추출, 표본 목록 시트가 생깁니다.</div>
+      <div class="find"><input id="musPM" class="num" inputmode="numeric" placeholder="수행중요성(PM)" aria-label="수행중요성"><input id="musM" class="num" inputmode="numeric" placeholder="중요성(M), 선택" aria-label="중요성"></div>
+      <div class="act" style="padding-top:8px"><button class="pri" id="musGo">MUS 조서 만들기</button></div>
+      <div class="hint" id="musInfo" style="padding-top:8px" hidden></div>
+    </div>
   </section>
   <section class="view" id="v-tidy">
     <div class="zbar"><b>당기, 전기 모두 0 인 행</b><div class="seg" id="zScope"><button data-s="sheet" class="on">이 시트</button><button data-s="sel">선택 범위</button><button data-s="all">주석 전체</button></div></div>
@@ -528,6 +535,183 @@ function drawSample(){
   $("smpList").innerHTML=pick.map(function(i){ var row=rows[i], lab="", amt=null;
     row.forEach(function(x){ if(!lab && typeof x==="string" && x.trim()) lab=x.trim(); if(amt===null && typeof x==="number") amt=x; });
     return '<button class="hit" data-sh="'+esc(S.sel.sh||"")+'" data-ad="'+colName(S.sel.c0)+(S.sel.r0+i+1)+'"><span class="ref">'+(S.sel.r0+i+1)+'행</span><b class="num" style="text-align:left;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(lab)+(amt!==null? '<span style="float:right;font-weight:600">'+fmt(amt)+'</span>':'')+'</b></button>'; }).join("");
+}
+/* ---------- MUS 조서 만들기 ---------- */
+/*MUS-PLAN-BEGIN*/
+function qn(n){ return "'"+String(n).replace(/'/g,"''")+"'"; }
+function musPlan(o){
+  /* o: src(원장 시트), col(금액 열 문자), rows[원장 행 번호], desc[{col,head}], pm, m, u(0~1 난수), nm{size,ext,list}, listN, today */
+  var n=o.rows.length, R0=8, R1=R0+n-1, X=qn(o.nm.ext), SZ=qn(o.nm.size), SRC=qn(o.src);
+  var F=X+"!$F$"+R0+":$F$"+R1, H=X+"!$H$"+R0+":$H$"+R1, K=X+"!$K$"+R0+":$K$"+R1, M=X+"!$M$"+R0+":$M$"+R1, NN=X+"!$N$"+R0+":$N$"+R1;
+  function grid(rows,cols){ var g=[]; for(var i=0;i<rows;i++){ var r=[]; for(var j=0;j<cols;j++) r.push(""); g.push(r);} return g; }
+  function put(g,a,v){ var m=/^([A-Z]+)(\d+)$/.exec(a), c=0; for(var i=0;i<m[1].length;i++) c=c*26+m[1].charCodeAt(i)-64; g[+m[2]-1][c-1]=v; }
+  /* --- 표본크기 --- */
+  var s=grid(54,7), P=function(a,v){put(s,a,v);};
+  var tabs=[["IRMM",[["Low",1],["Moderate",2],["Elevated",2.5],["Significant",3],["SSP",0.5]]],
+    ["TOC",[["None",0],["Yes (1.0)",1],["Yes (1.5)",1.5],["Yes (2.0)",2]]],
+    ["SAP",[["None",0],["Yes (0.5)",0.5],["Yes (1.0)",1],["Yes (1.5)",1.5],["Yes (2.0)",2]]],
+    ["OSP",[["None",0],["Yes (0.5)",0.5],["Yes (1.0)",1],["Yes (1.5)",1.5],["Yes (2.0)",2],["Yes (2.5)",2.5]]],
+    ["DAT",[["None",0],["Yes (0.5)",0.5],["Yes (1.0)",1],["Yes (1.5)",1.5],["Yes (2.0)",2],["Yes (2.5)",2.5]]],
+    ["VAR",[["예 (MUS, 층화: 배수 없음)",1],["아니오 (배수 1.25)",1.25]]]];
+  var pos={}, tr=4, heads=[]; P("F3","계수 표 (법인 템플릿 2025-09 판)");
+  tabs.forEach(function(t){ P("F"+tr,t[0]); heads.push(tr); tr++; var a=tr; t[1].forEach(function(x){ P("F"+tr,x[0]); P("G"+tr,x[1]); tr++; }); pos[t[0]]=[a,tr-1]; tr++; });
+  var srcRng=SRC+"!$"+o.col+"$"+o.rows[0]+":$"+o.col+"$"+o.rows[n-1];
+  P("A1","MUS 표본크기 산정 조서"); P("A2","법인 OSP Sample Size Template(Classical sampling)의 산식을 따릅니다.");
+  P("A4","모집단 원장"); P("B4",o.src+"!"+o.col+o.rows[0]+":"+o.col+o.rows[n-1]);
+  P("A5","원장 선택 범위 합계"); P("B5","=SUM("+srcRng+")"); P("D5",'=IF(ABS(B5-B16)<0.5,"모집단 전체와 일치","모집단 전체와 불일치: 선택 범위에 합계 줄이나 글자 칸이 있는지 확인")');
+  P("A6","계정과목(Financial statement area)"); P("A7","테스트(경영진 주장)"); P("A8","작성일"); P("B8",o.today); P("A9","W/P reference");
+  P("A11","1. 중요성"); P("B11","금액");
+  P("A12","중요성(M)"); P("B12",o.m||""); P("A13","수행중요성(PM, Tolerable misstatement)"); P("B13",o.pm||""); P("D13","표본크기 산식의 분모입니다.");
+  P("A15","2. 모집단"); P("B15","금액"); P("C15","건수");
+  P("A16","모집단 전체"); P("B16","=SUM("+F+")"); P("C16","=COUNT("+F+")"); P("D16","["+o.nm.ext+"] 시트 금액 열의 합계와 건수");
+  P("A17","Key item (PM 초과, 전수 테스트)"); P("B17",'=SUMIF('+H+',"Key",'+F+')'); P("C17",'=COUNTIF('+H+',"Key")');
+  P("A18","음수 항목의 절댓값"); P("B18",'=-SUMIF('+H+',"음수",'+F+')'); P("C18",'=COUNTIF('+H+',"음수")'); P("D18","표본대상에서 빼고 따로 테스트합니다.");
+  P("A19","그 밖에 제외한 항목"); P("B19",'=SUMIF('+H+',"제외",'+F+')'); P("C19",'=COUNTIF('+H+',"제외")+COUNTIF('+H+',"0")'); P("D19","["+o.nm.ext+"] G열에 X 를 넣은 항목과 금액이 0 인 항목");
+  P("A20","표본대상 모집단"); P("B20","=B16-B17+B18-B19"); P("C20","=C16-C17-C18-C19"); P("D20",'=IF(ABS(B20-'+X+'!$F$2)<0.5,"추출 시트의 표본대상 금액 합계와 일치","추출 시트 합계와 불일치: 확인 필요")');
+  P("A22","3. 위험평가와 다른 절차에서 얻는 확신"); P("B22","선택"); P("C22","계수");
+  var dv=[];
+  function pick(r,label,k,def,d){ var p=pos[k]; P("A"+r,label); P("B"+r,def); P("C"+r,"=IFERROR(VLOOKUP(B"+r+",$F$"+p[0]+":$G$"+p[1]+",2,FALSE),0)"); if(d) P("D"+r,d); dv.push(["B"+r,"=$F$"+p[0]+":$F$"+p[1]]); }
+  pick(23,"IRMM 수준 (Inherent risk of material misstatement)","IRMM","Moderate","Low 1, Moderate 2, Elevated 2.5, Significant 3, SSP 0.5");
+  pick(24,"통제테스트에서 얻는 확신 (TOC)","TOC","None"); pick(25,"실증적 분석절차에서 얻는 확신 (SAP)","SAP","None");
+  pick(26,"다른 세부테스트에서 얻는 확신 (other OSP)","OSP","None"); pick(27,"데이터 분석에서 얻는 확신 (DAT)","DAT","None");
+  P("A28","필요 확신 - 다른 절차 확신 합계"); P("C28","=MAX(C23-SUM(C24:C27),0)"); P("D28","IRMM 계수에서 TOC, SAP, OSP, DAT 계수를 뺀 값");
+  P("A29","적용 R-factor (OSP sampling R-factor)"); P("C29","=C28"); P("D29","기본값은 위 계산값입니다. 다르게 적용하려면 이 칸에 숫자를 직접 넣습니다.");
+  P("A30","확인"); P("B30",'=IF(C23=0,"IRMM 수준을 선택하세요",IF(C29+SUM(C24:C27)<C23,"경고: 확신 합계가 IRMM 보다 작습니다",IF(OR(AND(C24=0,C29+SUM(C24:C27)>C23),AND(C24>0,C29+SUM(C24:C27)>C23+0.5)),"경고: 확신 합계가 IRMM 보다 큽니다","확신 합계가 IRMM 과 맞습니다")))');
+  P("A32","4. 표본크기"); P("C32","건수");
+  P("A33","최초 표본크기 = 표본대상 모집단 × R-factor ÷ PM"); P("C33","=IF(N(B13)<=0,0,IF(AND(C23=2,C24=2,C26>0),0,B20*C29/B13))"); P("D33","IRMM Moderate, TOC 2.0 이고 다른 OSP 확신이 있으면 0 (법인 템플릿과 같음)");
+  P("A34","최초 표본크기 (올림)"); P("C34","=ROUNDUP(C33,0)");
+  P("A35","모집단 변동성을 반영하는 추출방법을 쓰는가"); P("B35","예 (MUS, 층화: 배수 없음)"); P("C35","=IFERROR(VLOOKUP(B35,$F$"+pos.VAR[0]+":$G$"+pos.VAR[1]+",2,FALSE),1)"); P("D35","MUS 로 뽑으면 배수가 필요 없습니다."); dv.push(["B35","=$F$"+pos.VAR[0]+":$F$"+pos.VAR[1]]);
+  P("A36","변동성 반영 표본크기 (MUS 표본크기)"); P("C36","=IF(C33=0,0,ROUNDUP(C33*C35,0))");
+  P("A37","Key item 건수 (전수 테스트)"); P("C37","=C17"); P("A38","총 테스트 건수"); P("C38","=IF(C36+C37>C16,C16,C36+C37)");
+  P("A40","5. MUS 추출 결과"); P("B40","금액"); P("C40","건수");
+  P("A41","표본간격 (Monetary unit interval)"); P("B41","="+X+"!F3"); P("A42","Random start"); P("B42","="+X+"!C4");
+  P("A43","선정 횟수 합계"); P("C43","=SUM("+K+")"); P("D43","간격보다 큰 항목은 두 번 이상 선정될 수 있어 선정 항목 수보다 클 수 있습니다.");
+  P("A44","MUS 선정 항목"); P("B44",'=SUMIF('+M+',"V",'+F+')'); P("C44",'=COUNTIF('+M+',"V")');
+  P("A45","테스트 대상 합계 (MUS 선정 + Key item)"); P("B45","=B44+B17"); P("C45","=C44+C17"); P("D45",'=IF(B16=0,"",TEXT((B44+B17)/B16,"0.0%")&" (모집단 전체 금액 대비)")');
+  P("A46","추출 대사"); P("B46","="+X+"!G5");
+  P("A48","6. 문서화"); P("A49","① 표본감사 목적"); P("A50","② 모집단"); P("A51","③ 모집단 완전성 확인"); P("A52","④ 표본단위");
+  P("A53","⑤ 표본크기"); P("B53",'="법인 OSP sampling 산식으로 산출한 결과 MUS 표본 "&TEXT(C36,"#,##0")&"건, Key item "&TEXT(C37,"#,##0")&"건이 선정됨. Ref. '+o.nm.size+'"');
+  P("A54","⑥ 표본 추출방법"); P("B54",'="MUS 방식(표본간격 "&TEXT(B41,"#,##0")&", Random start "&TEXT(B42,"#,##0")&")으로 "&TEXT(C44,"#,##0")&"개 항목을 추출함. Ref. '+o.nm.ext+', '+o.nm.list+'"');
+  /* --- 추출 --- */
+  var top=grid(7,14), T=function(a,v){put(top,a,v);};
+  T("A1","MUS 표본 추출 (CMA Sample Worksheet)");
+  T("A2","수행중요성(PM)"); T("C2","="+SZ+"!B13"); T("E2","표본대상 모집단"); T("F2","=SUM($I$"+R0+":$I$"+R1+")");
+  T("A3","표본크기"); T("C3","="+SZ+"!C36"); T("E3","표본간격"); T("F3","=IF(C3<=0,0,F2/C3)");
+  T("A4","Random start"); T("C4","=INT($F$4*$F$3)"); T("E4","난수(0~1). 바꾸면 다시 뽑힙니다"); T("F4",o.u);
+  T("G4",'=IF(OR(N(F4)<0,N(F4)>=1),"난수는 0 이상 1 미만으로 넣으세요","")');
+  T("A5","추출 대사 금액"); T("C5","=C4+SUM($K$"+R0+":$K$"+R1+")*F3+L"+R1); T("E5","모집단과 차이"); T("F5","=C5-F2"); T("G5",'=IF(ABS(F5)<1,"일치","불일치: 수식을 확인하세요")');
+  var hd=["No","원장 행"]; for(var d=0;d<3;d++) hd.push(o.desc[d]? (o.desc[d].head||o.desc[d].col+"열") : "");
+  hd=hd.concat(["금액","수기 제외(X)","구분","표본대상 금액","RSE","선정 횟수","잔여","표본","누적 순번"]); top[6]=hd;
+  var body=[];
+  for(var i=0;i<n;i++){ var r=R0+i, sr=o.rows[i], row=[i+1, sr];
+    for(d=0;d<3;d++){ if(o.desc[d]){ var a=SRC+"!"+o.desc[d].col+sr; row.push('=IF('+a+'="","",'+a+')'); } else row.push(""); }
+    row.push("="+SRC+"!"+o.col+sr); row.push("");
+    row.push('=IF(NOT(ISNUMBER(F'+r+')),"",IF(G'+r+'<>"","제외",IF(F'+r+'<0,"음수",IF(F'+r+'=0,"0",IF(F'+r+'>$C$2,"Key","대상")))))');
+    row.push('=IF(H'+r+'="대상",F'+r+',0)');
+    row.push(i===0? "=I"+r+"-$C$4" : "=I"+r+"+L"+(r-1));
+    row.push("=IF(OR($F$3<=0,J"+r+"<=0),0,ROUND(J"+r+"/$F$3+0.5,0))");
+    row.push("=J"+r+"-K"+r+"*$F$3");
+    row.push('=IF(H'+r+'="Key","Key",IF(K'+r+'>0,"V",""))');
+    row.push(i===0? '=IF(M'+r+'<>"",1,0)' : '=N'+(r-1)+'+IF(M'+r+'<>"",1,0)');
+    body.push(row); }
+  /* --- 표본목록 --- */
+  var LN=o.listN, lt=grid(5,12); 
+  put(lt,"A1","표본 목록 (MUS 선정 + Key item)"); put(lt,"A2","건수"); put(lt,"B2","=COUNT(A6:A"+(5+LN)+")"); put(lt,"D2","금액 합계"); put(lt,"E2","=SUM(F6:F"+(5+LN)+")");
+  put(lt,"A3",'=IF(MAX('+NN+')>'+LN+',"표본이 '+LN+'건을 넘습니다. 조서를 다시 만들어 주세요.","")');
+  lt[4]=["No","원장 행",hd[2],hd[3],hd[4],"금액","구분","선정 횟수","증빙 확인","차이 금액","비고",""];
+  var lb=[], cols="BCDEF";
+  for(var k=1;k<=LN;k++){ var lr=5+k, L="$L"+lr, row2=['=IF('+L+'="","",'+k+')'];
+    for(var c=0;c<5;c++){ var ix="INDEX("+X+"!$"+cols[c]+"$"+R0+":$"+cols[c]+"$"+R1+","+L+")"; row2.push((c>=1&&c<=3&&!o.desc[c-1])? "" : '=IF('+L+'="","",IF('+ix+'="","",'+ix+'))'); }
+    row2.push('=IF('+L+'="","",IF(INDEX('+M+','+L+')="Key","Key","MUS"))'); row2.push('=IF('+L+'="","",INDEX('+K+','+L+'))');
+    row2.push(""); row2.push(""); row2.push(""); row2.push('=IFERROR(MATCH('+k+','+NN+',0),"")'); lb.push(row2); }
+  return {R0:R0,R1:R1,n:n,LN:LN,size:s,dv:dv,tabHeads:heads,tabEnd:tr-2,top:top,body:body,listTop:lt,listBody:lb};
+}
+/*MUS-PLAN-END*/
+function musName(base,have){ if(have.indexOf(base)<0) return base; for(var i=2;i<100;i++){ if(have.indexOf(base+"_"+i)<0) return base+"_"+i; } return base+"_"+Date.now(); }
+function nfM(rows,cols,f){ var a=[]; for(var i=0;i<rows;i++){ var r=[]; for(var j=0;j<cols;j++) r.push(f); a.push(r);} return a; }
+async function makeMus(){
+  var info=$("musInfo"); info.hidden=false;
+  if(!S.inExcel){ info.textContent="엑셀 안에서 열었을 때 쓸 수 있습니다."; return; }
+  var pm=parseFloat($("musPM").value.replace(/[^\d.]/g,""))||0, mm=parseFloat($("musM").value.replace(/[^\d.]/g,""))||0;
+  if(!pm){ info.textContent="수행중요성(PM)을 넣어 주세요."; return; }
+  var btn=$("musGo"); btn.disabled=true; info.textContent="조서를 만드는 중입니다...";
+  try{
+    await Excel.run(async function(ctx){
+      var sel=ctx.workbook.getSelectedRange(); sel.load("address,rowIndex,columnIndex,rowCount,columnCount,values"); var ws=sel.worksheet; ws.load("name,position");
+      var shs=ctx.workbook.worksheets; shs.load("items/name"); await ctx.sync();
+      if(sel.rowCount>60000){ info.textContent="행이 너무 많습니다(6만 행 초과). 범위를 줄여 주세요."; return; }
+      /* 금액 열: 선택한 열 가운데 숫자가 가장 많은 열 */
+      var best=-1,bc=0; for(var j=0;j<sel.columnCount;j++){ var c=0; for(var i=0;i<sel.rowCount;i++){ if(typeof sel.values[i][j]==="number") c++; } if(c>best){best=c;bc=j;} }
+      var rows=[]; for(i=0;i<sel.rowCount;i++){ if(typeof sel.values[i][bc]==="number") rows.push(sel.rowIndex+i+1); }
+      if(rows.length<2){ info.textContent="원장에서 금액 열(제목 줄 제외)을 선택한 뒤 눌러 주세요."; return; }
+      var amtC=sel.columnIndex+bc, r0=sel.rowIndex, nr=sel.rowCount;
+      /* 설명 열: 금액 열 왼쪽에서 앞쪽 두 열과 글자가 가장 긴 열 */
+      var desc=[];
+      if(amtC>0){
+        var lc=Math.min(amtC,40), left=ws.getRangeByIndexes(r0,amtC-lc,Math.min(nr,300),lc); left.load("values,numberFormat");
+        var hdr= r0>0? ws.getRangeByIndexes(r0-1,amtC-lc,1,lc) : null; if(hdr) hdr.load("values"); await ctx.sync();
+        var st=[]; for(j=0;j<lc;j++){ var fill=0,len=0; left.values.forEach(function(rw){ var x=rw[j]; if(x!==""&&x!==null){ fill++; if(typeof x==="string") len+=x.length; } }); st.push({j:j,fill:fill/left.values.length,len:fill?len/fill:0}); }
+        var ok=st.filter(function(x){return x.fill>=0.5;}), pickd=ok.slice(0,2), rest=ok.slice(2).sort(function(a,b){return b.len-a.len;});
+        if(rest.length) pickd.push(rest[0]);
+        pickd.sort(function(a,b){return a.j-b.j;}).forEach(function(x){ var h=hdr? hdr.values[0][x.j] : ""; desc.push({col:colName(amtC-lc+x.j), head:(typeof h==="string"&&h.trim())? h.trim().replace(/\s+/g," ") : "", nf:left.numberFormat[0][x.j]}); });
+      }
+      var have=shs.items.map(function(x){return x.name;}), nm={size:musName("MUS_표본크기",have), ext:musName("MUS_추출",have), list:musName("MUS_표본목록",have)};
+      var d=new Date(), today=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
+      /* 표본 수를 미리 어림해 목록 길이를 정한다: 표본대상 × 3(가장 높은 R-factor) ÷ PM + Key 건수, 넉넉히 */
+      var tot=0,key=0; rows.forEach(function(rr){ var v=sel.values[rr-1-r0][bc]; if(v>pm) key++; else if(v>0) tot+=v; });
+      var LN=Math.min(rows.length, Math.max(60, Math.ceil(tot*3/pm*1.25)+key+20));
+      var p=musPlan({src:ws.name,col:colName(amtC),rows:rows,desc:desc,pm:pm,m:mm,u:Math.round(Math.random()*1e6)/1e6,nm:nm,listN:LN,today:today});
+      var a=shs.add(nm.size), b=shs.add(nm.ext), c2=shs.add(nm.list);
+      a.position=ws.position+1; b.position=ws.position+2; c2.position=ws.position+3;
+      [a,b,c2].forEach(function(x){ x.showGridlines=false; });
+      a.getRange("F1:G"+(p.tabEnd+1)).formulas=p.size.slice(0,p.tabEnd+1).map(function(r){return [r[5],r[6]];});
+      await ctx.sync();
+      a.getRange("A1:D54").formulas=p.size.map(function(r){return r.slice(0,4);});
+      b.getRange("A1:N7").formulas=p.top;
+      for(i=0;i<p.n;i+=4000){ var part=p.body.slice(i,i+4000); b.getRangeByIndexes(7+i,0,part.length,14).formulas=part; await ctx.sync(); }
+      c2.getRange("A1:L5").formulas=p.listTop; c2.getRangeByIndexes(5,0,p.LN,12).formulas=p.listBody;
+      await ctx.sync();
+      /* 서식: 실패해도 수식은 남는다 */
+      try{
+        var NUM='#,##0;(#,##0);"-"', DEC='#,##0.00;(#,##0.00);"-"', G1="#1F6F43", YEL="#FFF2CC", SEC="#E2EFDA";
+        var W=function(sh,ws_){ ws_.forEach(function(w,k){ sh.getRange(colName(k)+":"+colName(k)).format.columnWidth=w*6; }); };
+        var allF=function(sh,ad){ var f=sh.getRange(ad).format.font; f.name="맑은 고딕"; f.size=10; };
+        allF(a,"A1:G54"); allF(b,"A1:N"+p.R1); allF(c2,"A1:L"+(5+p.LN));
+        W(a,[46,26,18,58,3,30,8]); W(b,[7,9,12,14,34,17,9,9,17,17,9,17,8,8]); W(c2,[6,9,12,14,34,17,8,9,14,16,28,6]);
+        [a.getRange("A1"),b.getRange("A1"),c2.getRange("A1")].forEach(function(r){ r.format.font.bold=true; r.format.font.size=13; r.format.font.color=G1; });
+        a.getRange("A2").format.font.color="#7F7F7F"; a.getRange("D4:D54").format.font.color="#7F7F7F"; a.getRange("D4:D54").format.wrapText=true; a.getRange("B49:D54").format.wrapText=false;
+        ["A11:C11","A15:C15","A22:C22","A32:C32","A40:C40","A48:C48"].forEach(function(x){ var r=a.getRange(x); r.format.fill.color=SEC; r.format.font.bold=true; });
+        ["A20:C20","A29","A36","C36","A38","C38","F3"].forEach(function(x){ a.getRange(x).format.font.bold=true; });
+        ["B6:B7","B9","B12:B13","B23:B27","C29","B35","B49:B52"].forEach(function(x){ var r=a.getRange(x); r.format.fill.color=YEL; r.format.font.color="#0000FF"; });
+        a.getRange("B5").numberFormat=[[NUM]]; a.getRange("B12:B13").numberFormat=nfM(2,1,NUM); a.getRange("B16:C20").numberFormat=nfM(5,2,NUM);
+        a.getRange("C23:C29").numberFormat=nfM(7,1,"0.0#"); a.getRange("C33").numberFormat=[[DEC]]; a.getRange("C34:C38").numberFormat=nfM(5,1,NUM); a.getRange("C35").numberFormat=[["0.00"]];
+        a.getRange("B41").numberFormat=[[DEC]]; a.getRange("B42:C45").numberFormat=nfM(4,2,NUM);
+        a.getRange("B30").format.font.bold=true; a.getRange("B30").format.font.color="#C00000";
+        p.tabHeads.forEach(function(r){ var x=a.getRange("F"+r+":G"+r); x.format.fill.color=G1; x.format.font.color="#FFFFFF"; x.format.font.bold=true; });
+        p.dv.forEach(function(x){ a.getRange(x[0]).dataValidation.rule={list:{inCellDropDown:true,source:x[1]}}; });
+        ["A2","A3","A4","A5","E2","E3","E4","E5"].forEach(function(x){ var r=b.getRange(x); r.format.font.bold=true; r.format.fill.color=SEC; });
+        b.getRange("C2:C5").numberFormat=nfM(4,1,NUM); b.getRange("F2").numberFormat=[[NUM]]; b.getRange("F3").numberFormat=[[DEC]]; b.getRange("F4").numberFormat=[["0.000000"]]; b.getRange("F5").numberFormat=[[DEC]];
+        b.getRange("F4").format.fill.color=YEL; b.getRange("F4").format.font.color="#0000FF"; b.getRange("G4:G5").format.font.bold=true; b.getRange("G4").format.font.color="#C00000"; b.getRange("G5").format.font.color=G1;
+        var hb=b.getRange("A7:N7"); hb.format.fill.color=G1; hb.format.font.color="#FFFFFF"; hb.format.font.bold=true; hb.format.horizontalAlignment="Center";
+        b.getRange("F"+p.R0+":F"+p.R1).numberFormat=nfM(p.n,1,NUM); b.getRange("I"+p.R0+":J"+p.R1).numberFormat=nfM(p.n,2,NUM); b.getRange("L"+p.R0+":L"+p.R1).numberFormat=nfM(p.n,1,NUM);
+        desc.forEach(function(x,k){ if(x.nf && x.nf!=="General"){ var cl="CDE"[k]; b.getRange(cl+p.R0+":"+cl+p.R1).numberFormat=nfM(p.n,1,x.nf); c2.getRange(cl+"6:"+cl+(5+p.LN)).numberFormat=nfM(p.LN,1,x.nf); } });
+        b.getRange("G"+p.R0+":G"+p.R1).format.fill.color=YEL; b.getRange("G"+p.R0+":H"+p.R1).format.horizontalAlignment="Center"; b.getRange("M"+p.R0+":M"+p.R1).format.horizontalAlignment="Center";
+        b.getRange("N:N").columnHidden=true; b.freezePanes.freezeRows(7);
+        var hl=c2.getRange("A5:K5"); hl.format.fill.color=G1; hl.format.font.color="#FFFFFF"; hl.format.font.bold=true; hl.format.horizontalAlignment="Center";
+        c2.getRange("A2").format.font.bold=true; c2.getRange("D2").format.font.bold=true; c2.getRange("A3").format.font.color="#C00000"; c2.getRange("E2").numberFormat=[[NUM]];
+        c2.getRange("F6:F"+(5+p.LN)).numberFormat=nfM(p.LN,1,NUM); c2.getRange("J6:J"+(5+p.LN)).numberFormat=nfM(p.LN,1,NUM);
+        c2.getRange("I6:K"+(5+p.LN)).format.fill.color=YEL; c2.getRange("L:L").columnHidden=true; c2.freezePanes.freezeRows(5);
+        await ctx.sync();
+        var cf=b.getRange("A"+p.R0+":M"+p.R1).conditionalFormats.add(Excel.ConditionalFormatType.custom); cf.custom.rule.formula='=$M'+p.R0+'="V"'; cf.custom.format.fill.color=SEC;
+        var cf2=b.getRange("A"+p.R0+":M"+p.R1).conditionalFormats.add(Excel.ConditionalFormatType.custom); cf2.custom.rule.formula='=$M'+p.R0+'="Key"'; cf2.custom.format.fill.color="#FCE4D6";
+        b.autoFilter.apply(b.getRange("A7:M"+p.R1));
+        await ctx.sync();
+      }catch(e2){ S.musWarn="서식 일부를 입히지 못했습니다: "+(e2.message||e2); }
+      a.activate(); var out=a.getRange("C36:C37"), iv=a.getRange("B41"), cnt=a.getRange("C44"), chk=a.getRange("D5"); out.load("values"); iv.load("values"); cnt.load("values"); chk.load("values"); await ctx.sync();
+      info.innerHTML="<b>"+esc(nm.size)+", "+esc(nm.ext)+", "+esc(nm.list)+"</b> 시트를 만들었습니다.<br>모집단 "+fmt(rows.length)+"건 ("+esc(ws.name)+"!"+colName(amtC)+rows[0]+":"+colName(amtC)+rows[rows.length-1]+"), MUS 표본크기 "+fmt(out.values[0][0])+"건, Key item "+fmt(out.values[1][0])+"건, 표본간격 "+fmt(Math.round(iv.values[0][0]))+", 선정 항목 "+fmt(cnt.values[0][0])+"개."+(String(chk.values[0][0]).indexOf("불일치")>=0? "<br>원장 선택 범위 합계와 모집단이 다릅니다. 표본크기 시트 5행을 확인해 주세요.":"")+"<br>IRMM 수준과 다른 절차 확신은 표본크기 시트의 노란 칸에서 고르면 바로 다시 계산됩니다."+(S.musWarn? "<br>"+esc(S.musWarn):""); S.musWarn=null;
+    });
+  }catch(e){ info.textContent="조서를 만들지 못했습니다: "+(e.message||e); }
+  btn.disabled=false;
 }
 function copyText(t,b,back){
   var done=function(){b.textContent="복사됨"; setTimeout(function(){b.textContent=back;},1200);};
@@ -893,6 +1077,8 @@ $("amtMode").addEventListener("click",function(e){ var b=e.target.closest("butto
   if(d) findDup();
 });
 $("smpGo").addEventListener("click",drawSample);
+$("musGo").addEventListener("click",makeMus);
+["musPM","musM"].forEach(function(id){ $(id).addEventListener("input",function(){ var v=this.value.replace(/[^\d]/g,""); this.value=v? Number(v).toLocaleString("en-US") : ""; }); });
 $("smpN").addEventListener("keydown",function(e){ if(e.key==="Enter") drawSample(); });
 $("smpCopy").addEventListener("click",function(){ if(!S.smp) return; var rows=S.sel.rows;
   var t="표본 "+S.smp.pick.length+"행 / 모집단 "+S.smp.pop+"행 / 범위 "+S.smp.sh+"!"+S.smp.addr+" / 시드 "+S.smp.seed+"\n"+S.smp.pick.map(function(i){return (S.sel.r0+i+1)+"\t"+rows[i].join("\t");}).join("\n");
