@@ -165,6 +165,33 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
 .empty{color:var(--sub);padding:28px 14px;text-align:center;line-height:1.7}
 .empty svg{width:28px;height:28px;margin:0 auto 6px;color:var(--green)}
 
+/* 정리, 보조 단추 */
+.seg{display:inline-flex;border:1px solid #d1d1d1;border-radius:4px;overflow:hidden;flex:none}
+.seg button{padding:3px 11px 4px;color:var(--sub);font-size:11.5px}
+.seg button+button{border-left:1px solid #d1d1d1}
+.seg button:hover{background:var(--soft);color:var(--text)}
+.seg button.on{background:var(--greenL);color:var(--greenD);font-weight:600}
+.zbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px 4px}
+.zbar b{font-weight:600}
+.zsum{display:flex;align-items:baseline;gap:8px;padding:2px 12px 10px}
+.zsum b{font-size:24px;font-weight:600;line-height:1.2}
+.zsum span{color:var(--sub)}
+.act{display:flex;gap:6px;padding:0 12px 12px;flex-wrap:wrap}
+.act button{height:30px;padding:0 14px;border-radius:4px;font-weight:600}
+.act .pri{background:var(--green);color:#fff}
+.act .pri:hover{background:var(--greenD)}
+.act .sec{border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;color:var(--text);background:#fff}
+.act .sec:hover{background:var(--soft)}
+.act button:disabled{opacity:.45;cursor:default}
+.hint{color:var(--sub);font-size:11.5px;padding:0 12px 10px;line-height:1.6}
+.sect{border-top:1px solid var(--line);margin-top:6px}
+.zr{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;width:100%;padding:6px 12px 6px 9px;border-bottom:1px solid var(--hair);border-left:3px solid transparent;text-align:left}
+.zr:hover{background:var(--soft)}
+.zr:active{background:var(--greenL);border-left-color:var(--green)}
+.zr .ref{grid-column:auto}
+.zr span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+
 /* 상태 표시줄 */
 .stat{flex:none;display:flex;align-items:center;gap:6px;padding:4px 12px;background:var(--soft);border-top:1px solid var(--line);color:var(--sub);font-size:11px}
 .stat i{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none}
@@ -185,6 +212,7 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
   <button data-v="chk" class="on">검증<i class="num" id="pvF" hidden></i></button>
   <button data-v="notes">주석</button>
   <button data-v="amt">금액</button>
+  <button data-v="tidy">정리</button>
 </div>
 <main>
   <section class="view on" id="v-chk">
@@ -199,6 +227,7 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
   </section>
   <section class="view" id="v-notes">
     <div class="nbar"><b id="nSum"></b><button class="sw" id="sw" aria-pressed="false">남은 주석만<i></i></button></div>
+    <div class="act" style="padding-top:10px"><button class="sec" id="nextEmpty">이 시트의 다음 빈 입력칸으로</button></div>
     <div class="th"><span></span><span>주석</span><span>채움</span><span></span><span>빈칸</span><span>불일치</span></div>
     <div id="noteList"></div>
     <div class="tf"><span>줄을 누르면 그 주석의 첫 빈 입력칸으로 갑니다</span></div>
@@ -210,17 +239,30 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
       <div><span>양수 합</span><b class="num" id="sPos">0</b></div><div><span>음수 합</span><b class="num" id="sNeg">0</b></div>
       <div><span>최대</span><b class="num" id="sMax">0</b></div><div><span>최소</span><b class="num" id="sMin">0</b></div>
     </div>
-    <div class="lab">이 금액 이상인 칸 찾기</div>
+    <div class="lab row"><span id="amtLab">이 금액 이상인 칸 찾기</span><div class="seg" id="amtMode"><button data-m="big" class="on">거액</button><button data-m="round">끝자리 0</button></div></div>
     <div class="find"><input id="thr" class="num" inputmode="numeric" value="100,000,000" aria-label="기준 금액"><button id="thrGo">찾기</button></div>
     <div class="pre" id="pre"><button data-t="10000000">1천만</button><button data-t="100000000">1억</button><button data-t="1000000000">10억</button></div>
     <div id="hits"></div>
+  </section>
+  <section class="view" id="v-tidy">
+    <div class="zbar"><b>당기, 전기 모두 0 인 행</b><div class="seg" id="zScope"><button data-s="sheet" class="on">이 시트</button><button data-s="all">주석 전체</button></div></div>
+    <div class="zsum"><b class="num" id="zN">0</b><span id="zInfo">행</span></div>
+    <div class="act"><button class="pri" id="zHide" disabled>숨기기</button><button class="sec" id="zShow" disabled>다시 보이기</button></div>
+    <div class="hint" id="zNote" hidden></div>
+    <div id="zList"></div>
+    <div class="sect">
+      <div class="lab">숨긴 행과 열</div>
+      <div class="act"><button class="sec" id="unhide">이 시트에서 모두 보이기</button></div>
+      <div class="hint">DSD 연결 표시가 든 열은 숨긴 채로 둡니다.</div>
+    </div>
+    <div class="tf"><span>행 삭제, 이월 전 사본, 생성기 바로가기는 감사도구 탭에 있습니다</span></div>
   </section>
 </main>
 <div class="stat"><i id="led"></i><span id="msg">준비</span><span class="num" id="stamp"></span></div>
 
 <script>
 "use strict";
-var S = {checks:[], notes:[], t:0, f:0, e:0, err:0, file:"", grp:"", q:"", left:false, prevF:null, sel:null, inExcel:false};
+var S = {checks:[], notes:[], t:0, f:0, e:0, err:0, file:"", grp:"", q:"", left:false, prevF:null, sel:null, inExcel:false, amt:"big", zScope:"sheet", zero:[], zPend:0, zMap:null, zMapFile:""};
 var $ = function(id){return document.getElementById(id);};
 var fmt = function(n){return (Math.round(n)).toLocaleString("ko-KR");};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
@@ -419,9 +461,161 @@ function drawSel(){
 }
 function findBig(){
   var t=parseFloat($("thr").value.replace(/[^\d.]/g,""))||0, c=(S.sel&&S.sel.cells)||[];
-  var hit=c.filter(function(x){return Math.abs(x.v)>=t && t>0;}).sort(function(a,b){return Math.abs(b.v)-Math.abs(a.v);});
+  var hit=c.filter(function(x){ if(!(t>0)) return false; var a=Math.abs(x.v); if(S.amt==="round"){ var q=a/t; return a>=t && Math.abs(q-Math.round(q))<1e-9; } return a>=t; }).sort(function(a,b){return Math.abs(b.v)-Math.abs(a.v);});
   var mx=hit.length? Math.abs(hit[0].v):1;
   $("hits").innerHTML = hit.length? '<div class="gh" style="cursor:default"><span>'+hit.length+'칸'+(hit.length>60?" 중 큰 순서로 60칸":"")+'</span><span>금액</span></div>'+hit.slice(0,60).map(function(x){return '<button class="hit" data-sh="'+esc(S.sel.sh||"")+'" data-ad="'+x.ad+'"><span class="ref">'+x.ad+'</span><b class="num" style="--w:'+Math.round(Math.abs(x.v)/mx*100)+'%">'+fmt(x.v)+'</b></button>';}).join("") : '<div class="empty">해당하는 칸이 없습니다.</div>';
+}
+
+/* ---------- 정리: 0 행, 숨김, 다음 빈 입력칸 ---------- */
+var TAGIN=/T(\d+\.\d+)/, ERRV=/^#(N\/A|REF|VALUE|DIV|NAME|NUM|NULL)/;
+function showsZero(txt,v){
+  var t=String(txt==null?"":txt).trim().replace(/[,()%\s]/g,"");
+  if(t.indexOf("#")>=0) return Math.abs(v)<0.5;
+  if(t===""||t==="-") return true;
+  if(/^-?\d+(\.\d+)?$/.test(t)) return Number(t)===0;
+  return Math.abs(v)<0.5;
+}
+/* 0 = 해당 없음, 1 = 0 행, 2 = 아직 입력 전으로 보이는 행 (감사도구 탭의 0 행 찾기와 같은 규칙) */
+function zeroKind(v,tx,fm,cols){
+  var nNum=0,nConst=0,lab="",first=-1,last=-1,used=0;
+  for(var i=0;i<cols.length;i++){
+    var j=cols[i]; if(j<0||j>=v.length) continue;
+    var x=v[j];
+    if(x===""||x===null) continue;
+    if(typeof x==="boolean") continue;
+    if(typeof x==="string"){
+      if(ERRV.test(x)) return 0;
+      var t=x.trim(); if(!t) continue;
+      if(first<0) first=i; last=i; used++;
+      if(t==="-"){ nNum++; nConst++; }
+      else if(!lab) lab=t.replace(/\s/g,"");
+      else if(/[1-9]/.test(t)) return 0;
+    }else if(typeof x==="number"){
+      if(!showsZero(tx[j],x)) return 0;
+      nNum++; if(String(fm[j]).charAt(0)!=="=") nConst++;
+      if(first<0) first=i; last=i; used++;
+    }
+  }
+  if(!nNum||!lab) return 0;
+  if(/합계|소계|총계/.test(lab)||/[계율률]$/.test(lab)) return 0;
+  return ((last-first+1)>used && nConst===0)? 2 : 1;
+}
+async function scanZero(){
+  if(!S.inExcel){ drawZero(); return; }
+  $("led").classList.add("busy"); $("msg").textContent="0 행을 찾는 중";
+  try{
+    await Excel.run(async function(ctx){
+      var wb=ctx.workbook, names=[];
+      if(S.zScope==="all") names=S.notes.map(function(n){return n.n;});
+      else{ var a=wb.worksheets.getActiveWorksheet(); a.load("name"); await ctx.sync(); names=[a.name]; }
+      if(S.zMapFile!==S.file){
+        S.zMap={}; S.zMapFile=S.file;
+        var ms=wb.worksheets.getItemOrNullObject("_DSD_MAP"); ms.load("isNullObject"); await ctx.sync();
+        if(!ms.isNullObject){ var mr=ms.getUsedRange(true); mr.load("values"); await ctx.sync();
+          mr.values.forEach(function(r){ if(String(r[0])==="tr") S.zMap[r[1]+"."+r[2]]=String(r[4]); }); }
+      }
+      var rs=names.map(function(n){var r=wb.worksheets.getItem(n).getUsedRangeOrNullObject(true); r.load("values,text,formulas,rowIndex,columnIndex,isNullObject"); return {n:n,r:r};});
+      await ctx.sync();
+      S.zero=[]; S.zPend=0;
+      rs.forEach(function(p){
+        if(p.r.isNullObject) return;
+        var v=p.r.values, tx=p.r.text, fm=p.r.formulas, c0=p.r.columnIndex, r0=p.r.rowIndex;
+        if(v.length*((v[0]||[]).length)<2) return;
+        var tagged=(c0===0) && v.some(function(row){return TAGIN.test(String(row[0]));});
+        var all=[]; for(var j=Math.max(1-c0,0);j<(v[0]||[]).length;j++) all.push(j);
+        for(var i=0;i<v.length;i++){
+          var cols=all;
+          if(tagged){
+            var m=TAGIN.exec(String(v[i][0])); if(!m) continue;
+            var mc=S.zMap[m[1]];
+            if(mc){ cols=mc.split(",").map(function(t){var n=parseInt(t,10); return isNaN(n)? -1 : n-1-c0;}); }
+          }
+          var k=zeroKind(v[i],tx[i],fm[i],cols);
+          if(k===1){ var lab=""; for(var j2=(tagged?1:0);j2<v[i].length;j2++){ if(typeof v[i][j2]==="string" && v[i][j2].trim() && v[i][j2].trim()!=="-"){lab=v[i][j2].trim(); break;} }
+            S.zero.push({sh:p.n,row:r0+i+1,lab:lab}); }
+          else if(k===2) S.zPend++;
+        }
+      });
+    });
+    $("msg").textContent="0 행 "+S.zero.length+"개";
+  }catch(e){ $("msg").textContent="0 행을 찾지 못했습니다: "+(e.message||e); }
+  $("led").classList.remove("busy");
+  drawZero();
+}
+function drawZero(){
+  var z=S.zero||[];
+  $("zN").textContent=fmt(z.length);
+  $("zInfo").textContent = S.zScope==="all"? "행 (주석 시트 "+S.notes.length+"개)" : "행 (지금 시트)";
+  $("zHide").disabled=$("zShow").disabled=!z.length;
+  $("zNote").hidden=!S.zPend; $("zNote").textContent=S.zPend? "빈 입력칸이 있어 아직 입력 전으로 보이는 "+S.zPend+"행은 뺐습니다." : "";
+  if(!z.length){ $("zList").innerHTML='<div class="empty">'+IC.ok+(S.zScope==="all" && !S.notes.length? "주석 시트를 찾지 못했습니다." : "당기, 전기가 모두 0 인 행이 없습니다.")+'</div>'; return; }
+  $("zList").innerHTML='<div class="gh" style="cursor:default"><span>위치</span><span style="margin-left:auto;font-weight:400;color:var(--sub)">누르면 그 행으로 갑니다</span></div>'+z.slice(0,200).map(function(x){
+    return '<button class="zr" data-sh="'+esc(x.sh)+'" data-ad="B'+x.row+'"><span class="ref">'+esc(x.sh)+'!'+x.row+'행</span><span>'+esc(x.lab)+'</span></button>'; }).join("")+(z.length>200? '<div class="hint" style="padding-top:8px">처음 200행만 보여 줍니다. 숨기기는 전체에 적용됩니다.</div>':'');
+}
+async function setZeroHidden(hide){
+  if(!S.inExcel || !S.zero.length) return;
+  try{
+    await Excel.run(async function(ctx){
+      var by={}; S.zero.forEach(function(x){(by[x.sh]=by[x.sh]||[]).push(x.row);});
+      Object.keys(by).forEach(function(sh){
+        var ws=ctx.workbook.worksheets.getItem(sh), rows=by[sh].sort(function(a,b){return a-b;}), a=rows[0], b=rows[0];
+        for(var i=1;i<=rows.length;i++){
+          if(i<rows.length && rows[i]===b+1){ b=rows[i]; continue; }
+          ws.getRange(a+":"+b).rowHidden=hide;
+          if(i<rows.length){ a=rows[i]; b=rows[i]; }
+        }
+      });
+      await ctx.sync();
+    });
+    $("msg").textContent = hide? "0 행 "+S.zero.length+"개를 숨겼습니다. [다시 보이기]로 되돌립니다." : "0 행 "+S.zero.length+"개를 다시 보이게 했습니다.";
+  }catch(e){ $("msg").textContent="바꾸지 못했습니다: "+(e.message||e); }
+}
+async function unhideAll(){
+  if(!S.inExcel) return;
+  try{
+    var nc=0, keep=0;
+    await Excel.run(async function(ctx){
+      var ws=ctx.workbook.worksheets.getActiveWorksheet(), ur=ws.getUsedRangeOrNullObject(); ur.load("isNullObject,values,rowIndex,rowCount,columnIndex,columnCount"); await ctx.sync();
+      if(ur.isNullObject) return;
+      ws.getRange("1:"+(ur.rowIndex+ur.rowCount)).rowHidden=false;
+      var cols=[]; for(var c=0;c<ur.columnIndex+ur.columnCount;c++){ var r=ws.getRange(colName(c)+":"+colName(c)); r.load("columnHidden"); cols.push(r); }
+      await ctx.sync();
+      cols.forEach(function(r,c){
+        if(!r.columnHidden) return;
+        var j=c-ur.columnIndex, link=false;
+        if(j>=0) for(var i=0;i<ur.values.length;i++){ if(/^[TF]\d+\.\d+/.test(String(ur.values[i][j]))){link=true;break;} }
+        if(link) keep++; else { r.columnHidden=false; nc++; }
+      });
+      await ctx.sync();
+    });
+    $("msg").textContent="숨긴 행을 모두 보이게 했고, 열 "+nc+"개를 보이게 했습니다."+(keep? " 연결 표시 열 "+keep+"개는 그대로 뒀습니다.":"");
+  }catch(e){ $("msg").textContent="바꾸지 못했습니다: "+(e.message||e); }
+}
+async function nextEmpty(){
+  if(!S.inExcel) return;
+  try{
+    var found="";
+    await Excel.run(async function(ctx){
+      var ws=ctx.workbook.worksheets.getActiveWorksheet(), ur=ws.getUsedRangeOrNullObject(), ac=ctx.workbook.getActiveCell();
+      ur.load("isNullObject,values,formulas,numberFormat,rowIndex,columnIndex"); ac.load("rowIndex,columnIndex"); await ctx.sync();
+      if(ur.isNullObject || ur.columnIndex!==0){ found="x"; return; }
+      var v=ur.values, fm=ur.formulas, nf=ur.numberFormat, r0=ac.rowIndex-ur.rowIndex, c0=ac.columnIndex;
+      if(!v.some(function(row){return TAG.test(String(row[0]));})){ found="x"; return; }
+      var hit=null;
+      for(var pass=1;pass<=2 && !hit;pass++){
+        var from=pass===1? Math.max(r0,0):0, to=pass===1? v.length-1 : Math.min(r0,v.length-1);
+        for(var i=from;i<=to && !hit;i++){
+          if(!TAG.test(String(v[i][0]))) continue;
+          for(var j=1;j<v[i].length;j++){
+            if(pass===1 && i===r0 && j<=c0) continue;
+            if(v[i][j]==="" && fm[i][j]==="" && nf[i][j]!=="General" && nf[i][j]!=="@" && nf[i][j]!==""){ hit=colName(j)+(ur.rowIndex+i+1); break; }
+          }
+        }
+      }
+      if(hit){ ws.getRange(hit).select(); await ctx.sync(); found=hit; }
+    });
+    $("msg").textContent = found==="x"? "이 시트는 DSD 주석 시트가 아닙니다." : found? "빈 입력칸 "+found+" 로 갔습니다." : "이 시트에는 빈 입력칸이 없습니다.";
+  }catch(e){ $("msg").textContent="찾지 못했습니다: "+(e.message||e); }
 }
 async function refresh(){
   $("load").classList.add("on"); $("led").classList.add("busy"); $("msg").textContent="정산표를 읽는 중";
@@ -448,6 +642,7 @@ $("pv").addEventListener("click",function(e){
   document.querySelectorAll(".view").forEach(function(x){x.classList.toggle("on",x.id==="v-"+b.dataset.v);});
   document.querySelector("main").scrollTop=0;
   if(b.dataset.v==="amt") readSel();
+  if(b.dataset.v==="tidy") scanZero();
 });
 document.querySelector("main").addEventListener("click",function(e){
   var c=e.target.closest(".chip"); if(c){ S.grp=c.dataset.k; document.querySelectorAll(".chip").forEach(function(x){x.classList.toggle("on",x===c);}); drawFails(); return; }
@@ -468,7 +663,18 @@ $("copy").addEventListener("click",function(){
   function fallback(){ var a=document.createElement("textarea"); a.value=t; document.body.appendChild(a); a.select(); try{document.execCommand("copy"); done();}catch(e){} a.remove(); }
 });
 $("mc").addEventListener("click",function(){S.allChips=!S.allChips; var p=S.prevF; draw(); S.prevF=p;});
-$("reload").addEventListener("click",refresh);
+$("reload").addEventListener("click",function(){ refresh().then(function(){ if($("v-tidy").classList.contains("on")) scanZero(); }); });
+$("zScope").addEventListener("click",function(e){ var b=e.target.closest("button"); if(!b) return; S.zScope=b.dataset.s; document.querySelectorAll("#zScope button").forEach(function(x){x.classList.toggle("on",x===b);}); scanZero(); });
+$("zHide").addEventListener("click",function(){ setZeroHidden(true); });
+$("zShow").addEventListener("click",function(){ setZeroHidden(false); });
+$("unhide").addEventListener("click",unhideAll);
+$("nextEmpty").addEventListener("click",nextEmpty);
+$("amtMode").addEventListener("click",function(e){ var b=e.target.closest("button"); if(!b) return; S.amt=b.dataset.m; document.querySelectorAll("#amtMode button").forEach(function(x){x.classList.toggle("on",x===b);});
+  var r=S.amt==="round";
+  $("amtLab").textContent = r? "이 단위로 딱 떨어지는 칸 찾기" : "이 금액 이상인 칸 찾기";
+  $("pre").innerHTML = r? '<button data-t="100000">10만</button><button data-t="1000000">100만</button><button data-t="10000000">1천만</button>' : '<button data-t="10000000">1천만</button><button data-t="100000000">1억</button><button data-t="1000000000">10억</button>';
+  $("thr").value = r? "1,000,000" : "100,000,000"; $("hits").innerHTML="";
+});
 $("thrGo").addEventListener("click",findBig);
 $("thr").addEventListener("keydown",function(e){ if(e.key==="Enter") findBig(); });
 $("thr").addEventListener("input",function(e){var n=e.target.value.replace(/[^\d]/g,""); e.target.value=n? Number(n).toLocaleString("ko-KR"):"";});
@@ -486,7 +692,8 @@ function demo(){
   S.f=S.checks.filter(function(x){return !x.ok;}).length; S.t=S.checks.length-S.f;
   S.notes=[{n:"1",fill:6,emp:0,bad:0},{n:"3",fill:4,emp:0,bad:0},{n:"4",fill:12,emp:0,bad:0},{n:"5",fill:58,emp:14,bad:3,first:"C11"},{n:"8",fill:16,emp:6,bad:0,first:"D9"},{n:"9",fill:8,emp:4,bad:2,first:"C10"},{n:"14",fill:21,emp:9,bad:1,first:"C7"},{n:"19",fill:10,emp:4,bad:1,first:"C8"},{n:"20",fill:5,emp:0,bad:0}];
   S.sel={addr:"C10:L10",cells:[3941859000,4003181000,75176000,17210657000,713264000,107808000,136681000,161216000,555382000].map(function(v,i){return {v:v,ad:colName(2+i)+"10"};})};
-  draw(); drawSel();
+  S.zero=[{sh:"5",row:14,lab:"구축물"},{sh:"5",row:21,lab:"건설중인자산"},{sh:"9",row:10,lab:"퇴직급여지급액"},{sh:"14",row:12,lab:"세액공제"},{sh:"19",row:9,lab:"기타 특수관계자"}]; S.zPend=3;
+  draw(); drawSel(); drawZero();
 }
 
 if(typeof Office==="undefined"){ demo(); }
