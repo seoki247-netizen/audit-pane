@@ -193,6 +193,22 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
 .zr span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lab.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 
+/* 두 범위 비교 */
+.pick{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:6px 12px}
+.pick b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--greenL);color:var(--greenD);font-weight:600;font-size:11.5px}
+.pick span{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick span.set{color:var(--text);font-family:Consolas,"Cascadia Mono","Malgun Gothic",monospace;font-size:11.5px}
+.pick button{border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:3px 10px 4px;background:#fff;font-size:11.5px}
+.pick button:hover{background:var(--soft)}
+.cr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;width:100%;padding:7px 12px 8px 9px;border-bottom:1px solid var(--hair);border-left:3px solid transparent;text-align:left;align-items:baseline}
+.cr:hover{background:var(--soft)}
+.cr:active{background:var(--greenL);border-left-color:var(--green)}
+.cr .ref{grid-column:auto;align-self:start;margin-top:1px}
+.cr .ky{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr .vv{grid-column:2;display:flex;justify-content:space-between;gap:8px;color:var(--sub);font-size:11.5px}
+.cr .vv em{font-style:normal;color:var(--red);font-weight:600}
+.cr .vv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 /* 상태 표시줄 */
 .stat{flex:none;display:flex;align-items:center;gap:6px;padding:4px 12px;background:var(--soft);border-top:1px solid var(--line);color:var(--sub);font-size:11px}
 .stat i{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none}
@@ -214,6 +230,7 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
   <button data-v="notes">주석</button>
   <button data-v="amt">범위</button>
   <button data-v="tidy">정리</button>
+  <button data-v="cmp">비교</button>
 </div>
 <main>
   <section class="view on" id="v-chk">
@@ -271,12 +288,24 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
     </div>
     <div class="tf"><span>행 삭제, 이월 전 사본은 감사도구 탭에 있습니다</span></div>
   </section>
+  <section class="view" id="v-cmp">
+    <div class="zbar"><b>두 범위 비교</b><div class="seg" id="cMode"><button data-c="cell" class="on">칸끼리</button><button data-c="key">첫 열 기준</button></div></div>
+    <div class="hint" id="cHelp" style="padding-top:4px">같은 모양의 표 두 개를 같은 자리의 칸끼리 견줍니다.</div>
+    <div class="pick"><b>A</b><span id="cA">범위를 선택하고 지정을 누르세요</span><button data-p="A">지정</button></div>
+    <div class="pick"><b>B</b><span id="cB">범위를 선택하고 지정을 누르세요</span><button data-p="B">지정</button></div>
+    <div class="act" style="padding-top:8px"><button class="pri" id="cGo" disabled>비교</button><button class="sec" id="cCopy" hidden>결과 복사</button></div>
+    <div id="cSum" hidden>
+      <div class="zbar" style="padding-top:2px"><b id="cCnt"></b><div class="seg" id="cShow"><button data-w="diff" class="on">다른 칸</button><button data-w="same">같은 칸</button></div></div>
+      <div class="hint" id="cNote" hidden></div>
+    </div>
+    <div id="cList"></div>
+  </section>
 </main>
 <div class="stat"><i id="led"></i><span id="msg">준비</span><span class="num" id="stamp"></span></div>
 
 <script>
 "use strict";
-var S = {checks:[], notes:[], t:0, f:0, e:0, err:0, file:"", grp:"", q:"", left:false, prevF:null, sel:null, inExcel:false, amt:"big", zScope:"sheet", zero:[], zPend:0, zMap:null, zMapFile:""};
+var S = {checks:[], notes:[], t:0, f:0, e:0, err:0, file:"", grp:"", q:"", left:false, prevF:null, sel:null, inExcel:false, amt:"big", zScope:"sheet", zero:[], zPend:0, zMap:null, zMapFile:"", cmp:{mode:"cell",show:"diff",A:null,B:null,res:null}};
 var $ = function(id){return document.getElementById(id);};
 var fmt = function(n){return (Math.round(n)).toLocaleString("ko-KR");};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
@@ -505,6 +534,83 @@ function copyText(t,b,back){
   function fallback(){ var a=document.createElement("textarea"); a.value=t; document.body.appendChild(a); a.select(); try{document.execCommand("copy"); done();}catch(e){} a.remove(); }
   try{ navigator.clipboard.writeText(t).then(done,fallback); }catch(e){ fallback(); }
 }
+/* ---------- 두 범위 비교 ---------- */
+function cNorm(x){ return (x===null||x===undefined)? "" : (typeof x==="string"? x.trim() : x); }
+function cSame(a,b){
+  a=cNorm(a); b=cNorm(b);
+  if(a===b) return true;
+  if((a===""&&b===0)||(a===0&&b==="")) return true;
+  if(typeof a==="number" && typeof b==="number") return Math.abs(a-b)<1e-6;
+  return false;
+}
+function cShowV(x){ x=cNorm(x); return x===""? "(빈칸)" : typeof x==="number"? fmt(x) : typeof x==="boolean"? String(x).toUpperCase() : String(x); }
+function cDiff(a,b){ a=cNorm(a); b=cNorm(b); var na=(a===""?0:a), nb=(b===""?0:b); return (typeof na==="number" && typeof nb==="number")? nb-na : null; }
+async function cPick(which){
+  if(!S.inExcel) return;
+  try{
+    await Excel.run(async function(ctx){
+      var r=ctx.workbook.getSelectedRange(); r.load("address,cellCount,rowIndex,columnIndex"); var ws=r.worksheet; ws.load("name"); await ctx.sync();
+      if(r.cellCount>200000){ $("msg").textContent="선택한 범위가 너무 큽니다(20만 칸 초과)."; return; }
+      r.load("values"); await ctx.sync();
+      S.cmp[which]={sh:ws.name, addr:String(r.address).replace(/^.*!/,""), v:r.values, r0:r.rowIndex, c0:r.columnIndex};
+    });
+  }catch(e){ $("msg").textContent="범위를 읽지 못했습니다: "+(e.message||e); }
+  S.cmp.res=null; drawCmp();
+}
+function runCmp(){
+  var A=S.cmp.A, B=S.cmp.B; if(!A||!B) return;
+  var diff=[], same=[], note=[];
+  function push(list,ia,ja,ib,jb,key){
+    var a=A.v[ia][ja], b=(ib<0? "" : B.v[ib][jb]);
+    list.push({ad:colName(A.c0+ja)+(A.r0+ia+1), bd: ib<0? "" : colName(B.c0+jb)+(B.r0+ib+1), a:a, b:b, d:cDiff(a,b), key:key||""});
+  }
+  if(S.cmp.mode==="cell"){
+    var R=Math.min(A.v.length,B.v.length), C=Math.min(A.v[0].length,B.v[0].length);
+    if(A.v.length!==B.v.length || A.v[0].length!==B.v[0].length) note.push("두 범위의 크기가 달라 겹치는 "+R+"행 "+C+"열만 견줬습니다.");
+    for(var i=0;i<R;i++) for(var j=0;j<C;j++){ var a=A.v[i][j], b=B.v[i][j]; if(cNorm(a)===""&&cNorm(b)==="") continue; push(cSame(a,b)? same:diff,i,j,i,j); }
+  }else{
+    var idx={}, dupB=0, used={};
+    B.v.forEach(function(row,i){ var k=String(cNorm(row[0])); if(k==="") return; if(k in idx) dupB++; else idx[k]=i; });
+    var C2=Math.min(A.v[0].length,B.v[0].length), onlyA=0, dupA=0, seen={};
+    A.v.forEach(function(row,i){ var k=String(cNorm(row[0])); if(k==="") return;
+      if(seen[k]){ dupA++; return; } seen[k]=1;
+      if(!(k in idx)){ onlyA++; diff.push({ad:colName(A.c0)+(A.r0+i+1), bd:"", a:"A 에만 있음", b:"", d:null, key:k, only:"A"}); return; }
+      used[k]=1; var ib=idx[k];
+      for(var j=1;j<C2;j++){ var a=row[j], b=B.v[ib][j]; if(cNorm(a)===""&&cNorm(b)==="") continue; push(cSame(a,b)? same:diff,i,j,ib,j,k); }
+    });
+    var onlyB=0; Object.keys(idx).forEach(function(k){ if(!used[k]){ onlyB++; var ib=idx[k]; diff.push({ad:"", bd:colName(B.c0)+(B.r0+ib+1), a:"", b:"B 에만 있음", d:null, key:k, only:"B"}); } });
+    if(onlyA||onlyB) note.push("A 에만 있는 항목 "+onlyA+"개, B 에만 있는 항목 "+onlyB+"개.");
+    if(dupA||dupB) note.push("첫 열 값이 겹치는 행이 있어 처음 나온 행만 견줬습니다(A "+dupA+"행, B "+dupB+"행 제외).");
+    if(A.v[0].length!==B.v[0].length) note.push("열 수가 달라 앞쪽 "+C2+"열만 견줬습니다.");
+  }
+  S.cmp.res={diff:diff, same:same, note:note.join(" ")};
+  $("msg").textContent="다른 칸 "+fmt(diff.length)+"개, 같은 칸 "+fmt(same.length)+"개";
+  drawCmp();
+}
+function drawCmp(){
+  var c=S.cmp, key=c.mode==="key";
+  $("cHelp").textContent = key? "첫 열(거래처명, 계정명 등)이 같은 행끼리 짝지어 나머지 열을 견줍니다. 행 순서가 달라도 됩니다." : "같은 모양의 표 두 개를 같은 자리의 칸끼리 견줍니다.";
+  ["A","B"].forEach(function(w){ var x=c[w], el=$("c"+w); el.className=x?"set":""; el.textContent = x? x.sh+"!"+x.addr+"  ("+x.v.length+"행 "+x.v[0].length+"열)" : "범위를 선택하고 지정을 누르세요"; });
+  $("cGo").disabled=!(c.A&&c.B);
+  var r=c.res; $("cSum").hidden=!r; $("cCopy").hidden=!r;
+  if(!r){ $("cList").innerHTML=""; return; }
+  $("cCnt").textContent="다른 칸 "+fmt(r.diff.length)+", 같은 칸 "+fmt(r.same.length);
+  $("cNote").hidden=!r.note; $("cNote").textContent=r.note;
+  var list=c.show==="diff"? r.diff : r.same;
+  if(!list.length){ $("cList").innerHTML='<div class="empty">'+IC.ok+(c.show==="diff"? "다른 칸이 없습니다. 두 범위가 같습니다." : "같은 칸이 없습니다.")+'</div>'; return; }
+  $("cList").innerHTML='<div class="gh" style="cursor:default"><span>'+(key?"항목":"위치")+'</span><span style="margin-left:auto;font-weight:400;color:var(--sub)">누르면 그 칸으로 갑니다</span></div>'+list.slice(0,200).map(function(x){
+    var sh=x.ad? c.A.sh : c.B.sh, ad=x.ad||x.bd;
+    var top=key? '<span class="ky">'+esc(x.key)+'</span>' : '<span class="ky">'+esc(x.bd && x.bd!==x.ad? "B "+x.bd : "")+'</span>';
+    var body=x.only? '<span>'+(x.only==="A"? "A 에만 있음":"B 에만 있음")+'</span>' : '<span>'+esc(cShowV(x.a))+' → '+esc(cShowV(x.b))+'</span>'+(x.d!==null && c.show==="diff"? '<em class="num">'+(x.d>0?"+":"")+fmt(x.d)+'</em>':'');
+    return '<button class="cr" data-sh="'+esc(sh)+'" data-ad="'+ad+'"><span class="ref">'+(x.ad? "A ":"B ")+ad+'</span>'+top+'<span class="vv">'+body+'</span></button>'; }).join("")
+    +(list.length>200? '<div class="hint" style="padding-top:8px">처음 200칸만 보여 줍니다. [결과 복사]에는 전부 들어갑니다.</div>':'');
+}
+function cmpText(){
+  var c=S.cmp, r=c.res; if(!r) return "";
+  var head="A "+c.A.sh+"!"+c.A.addr+" / B "+c.B.sh+"!"+c.B.addr+" / "+(c.mode==="key"?"첫 열 기준":"칸끼리")+" / 다른 칸 "+r.diff.length+", 같은 칸 "+r.same.length;
+  return head+"\n"+["항목","A 위치","B 위치","A 값","B 값","차이(B-A)"].join("\t")+"\n"+r.diff.map(function(x){ return [x.key,x.ad,x.bd,cNorm(x.a),cNorm(x.b),x.d===null?"":x.d].join("\t"); }).join("\n");
+}
+
 /* 선택한 범위 숫자 정리 */
 function parseNum(s){
   var t=String(s).replace(/[\s,]/g,""), neg=false;
@@ -793,6 +899,14 @@ $("smpCopy").addEventListener("click",function(){ if(!S.smp) return; var rows=S.
   copyText(t,$("smpCopy"),"표본 복사"); });
 $("fix").addEventListener("click",function(e){ var b=e.target.closest("button"); if(b) fixSel(b.dataset.fix); });
 $("fixUndo").addEventListener("click",fixUndo);
+$("v-cmp").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.p){ cPick(b.dataset.p); return; }
+  if(b.dataset.c){ S.cmp.mode=b.dataset.c; S.cmp.res=null; document.querySelectorAll("#cMode button").forEach(function(x){x.classList.toggle("on",x===b);}); drawCmp(); return; }
+  if(b.dataset.w){ S.cmp.show=b.dataset.w; document.querySelectorAll("#cShow button").forEach(function(x){x.classList.toggle("on",x===b);}); drawCmp(); return; }
+  if(b.id==="cGo"){ runCmp(); return; }
+  if(b.id==="cCopy"){ copyText(cmpText(),b,"결과 복사"); return; }
+});
 
 $("thrGo").addEventListener("click",findBig);
 $("thr").addEventListener("keydown",function(e){ if(e.key==="Enter") findBig(); });
@@ -814,7 +928,10 @@ function demo(){
   S.sel={addr:"C10:L10",sh:"원장",all:[],rows:DR,r0:9,c0:1,cells:[3941859000,4003181000,75176000,17210657000,713264000,107808000,136681000,161216000,555382000].map(function(v,i){return {v:v,ad:colName(2+i)+"10"};})};
   S.zero=[{sh:"5",row:14,lab:"구축물"},{sh:"5",row:21,lab:"건설중인자산"},{sh:"9",row:10,lab:"퇴직급여지급액"},{sh:"14",row:12,lab:"세액공제"},{sh:"19",row:9,lab:"기타 특수관계자"}]; S.zPend=3;
   DR.forEach(function(row,i){row.forEach(function(x,j){S.sel.all.push({v:x,ad:colName(1+j)+(10+i)});});});
-  draw(); drawSel(); drawZero();
+  S.cmp.A={sh:"처음 받은 명세",addr:"B2:C5",r0:1,c0:1,v:[["㈜가람",12500000],["동해정공",8300000],["한솔테크",4120000],["세진물산",1500000]]};
+  S.cmp.B={sh:"다시 받은 명세",addr:"B2:C6",r0:1,c0:1,v:[["동해정공",8800000],["㈜가람",12500000],["세진물산",1000000],["한솔테크",4120000],["대양기공",700000]]};
+  S.inDemo=true;
+  draw(); drawSel(); drawZero(); drawCmp();
 }
 
 if(typeof Office==="undefined"){ demo(); }
