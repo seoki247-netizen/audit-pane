@@ -277,7 +277,7 @@ async function readBook(){
         desc=desc.replace(/\s*\/\s*차이\s*계산\s*불가\s*$/,"");
         var nm=/^주석\s*(\d+(?:-\d+)?)/.exec(desc);
         if(nm && (!lab || lab===sh)) lab="주석 "+nm[1];
-        S.checks.push({ok:x, lab:lab||"기타", desc:desc||"(설명 없음)", diff:diff, sh:sh, ad:ad});
+        S.checks.push({ok:x, lab:lab||"기타", desc:desc||"(설명 없음)", diff:diff, sh:sh, ad:ad, fsh:here.split("!")[0], fad:here.split("!")[1]});
       }
     }
     var probes = names.map(function(n){var r=wb.worksheets.getItem(n).getUsedRangeOrNullObject(true); r.load("values,numberFormat,rowIndex,columnIndex,isNullObject"); return {n:n,r:r};});
@@ -303,13 +303,25 @@ async function readBook(){
     });
   });
 }
-async function go(sh, ad){
+async function go(sh, ad, fsh, fad){
   if(!S.inExcel) return;
+  var hidden=false;
   try{
     await Excel.run(async function(ctx){
-      var ws=ctx.workbook.worksheets.getItem(sh); ws.activate(); ws.getRange(ad).select(); await ctx.sync();
+      var ws=ctx.workbook.worksheets.getItem(sh); ws.load("visibility"); await ctx.sync();
+      if(ws.visibility!=="Visible"){ hidden=true; return; }
+      ws.activate(); ws.getRange(ad).select(); await ctx.sync();
     });
-  }catch(e){ $("msg").textContent="'"+sh+"' 시트를 찾지 못했습니다. 다시 읽어 주세요."; }
+    if(!hidden) return;
+  }catch(e){}
+  /* 대상 시트가 숨겨져 있거나 없으면 검증sheet 의 검증 칸으로 간다 */
+  if(fsh && fad && !(fsh===sh && fad===ad)){
+    try{
+      await Excel.run(async function(ctx){ var ws=ctx.workbook.worksheets.getItem(fsh); ws.activate(); ws.getRange(fad).select(); await ctx.sync(); });
+      $("msg").textContent="'"+sh+"' 시트가 "+(hidden?"숨겨져 있어":"없어")+" 검증sheet 의 검증 칸으로 갔습니다."; return;
+    }catch(e){}
+  }
+  $("msg").textContent="'"+sh+"' 시트로 가지 못했습니다. 다시 읽어 주세요.";
 }
 async function readSel(){
   if(!S.inExcel) return;
@@ -383,7 +395,7 @@ function drawFails(){
     var shut=(SHUT[k] && !q)?" shut":"";
     return '<button class="gh'+shut+'" data-g="'+esc(k)+'" aria-expanded="'+(shut?"false":"true")+'">'+IC.chev+'<span>'+esc(k)+'</span><span class="num">'+rows.length+'건</span></button><div class="gb'+shut+'">'+rows.map(function(x){
       var w=mx? Math.max(4,Math.round(Math.sqrt(toNum(x.diff)/mx)*100)) : 0;
-      return '<button class="it" data-sh="'+esc(x.sh)+'" data-ad="'+esc(x.ad)+'"><span class="ic">'+IC.err+'</span><span class="d">'+hl(x.desc)+'</span>'+(x.diff? '<span class="x num"><small>차이</small><b>'+esc(x.diff)+'</b><u style="--w:'+w+'%"></u></span>':'<span class="x"><em>확인 필요</em></span>')+'<span class="ref">'+esc(x.sh)+'!'+esc(x.ad)+'</span><span class="go">이동'+IC.go+'</span></button>';
+      return '<button class="it" data-sh="'+esc(x.sh)+'" data-ad="'+esc(x.ad)+'" data-fsh="'+esc(x.fsh||"")+'" data-fad="'+esc(x.fad||"")+'"><span class="ic">'+IC.err+'</span><span class="d">'+hl(x.desc)+'</span>'+(x.diff? '<span class="x num"><small>차이</small><b>'+esc(x.diff)+'</b><u style="--w:'+w+'%"></u></span>':'<span class="x"><em>확인 필요</em></span>')+'<span class="ref">'+esc(x.sh)+'!'+esc(x.ad)+'</span><span class="go">이동'+IC.go+'</span></button>';
     }).join("")+'</div>';
   }).join("");
   $("failList").innerHTML = shown? h : '<div class="empty">\''+esc(S.q.trim())+'\'에 맞는 검증이 없습니다.</div>';
@@ -444,7 +456,7 @@ document.querySelector("main").addEventListener("click",function(e){
   var b=e.target.closest("[data-sh]"); if(!b || !b.dataset.sh) return;
   document.querySelectorAll(".it.cur").forEach(function(x){x.classList.remove("cur");});
   if(b.classList.contains("it")) b.classList.add("cur");
-  go(b.dataset.sh,b.dataset.ad);
+  go(b.dataset.sh,b.dataset.ad,b.dataset.fsh,b.dataset.fad);
 });
 $("q").addEventListener("input",function(e){S.q=e.target.value; $("qx").hidden=!S.q; drawFails();});
 $("qx").addEventListener("click",function(e){e.preventDefault(); S.q=""; $("q").value=""; $("qx").hidden=true; drawFails(); $("q").focus();});
