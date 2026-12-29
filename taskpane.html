@@ -251,9 +251,9 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
     <div class="tf"><span>줄을 누르면 그 주석의 첫 빈 입력칸으로 갑니다</span></div>
     <div class="sect">
       <div class="lab">다음 연도로 이월</div>
-      <div class="hint" style="padding-bottom:6px">주석 시트의 당기 금액을 전기 자리로 옮기고 당기 입력칸을 비웁니다. 수식과 글자 칸은 그대로 둡니다. 미리보기로 먼저 확인하고, 실행 전에 파일을 다른 이름으로 저장해 두세요.</div>
+      <div class="hint" style="padding-bottom:6px">주석 시트의 당기 금액을 전기 자리로 옮기고 당기 입력칸을 비웁니다. 수식과 글자 칸은 그대로 둡니다. 세팅할 때 금액을 이미 넘긴 파일은 '금액 옮기기'를 끄고 문구만 넘깁니다. 미리보기로 먼저 확인하고, 실행 전에 파일을 다른 이름으로 저장해 두세요.</div>
       <div class="find"><input id="rfEnd" style="text-align:left" placeholder="이월 전 당기말 (예: 2025-12-31)" aria-label="이월 전 당기말" title="문구 날짜를 넘길 때 기준이 되는 이월 전 당기말. 비워 두면 시트에서 찾습니다"></div>
-      <div class="hint" style="padding:6px 12px 0"><label style="display:inline-flex;gap:6px;align-items:center;margin-right:12px"><input type="checkbox" id="rfTxt" checked>문구의 기수, 날짜도 한 해 넘기기</label><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="rfOne">지금 시트만</label></div>
+      <div class="hint" style="padding:6px 12px 0"><label style="display:inline-flex;gap:6px;align-items:center;margin-right:12px"><input type="checkbox" id="rfNum" checked>금액 옮기기</label><label style="display:inline-flex;gap:6px;align-items:center;margin-right:12px"><input type="checkbox" id="rfTxt" checked>문구의 기수, 날짜 넘기기</label><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="rfOne">지금 시트만</label></div>
       <div class="act" style="padding-top:8px"><button class="sec" id="rfScan">미리보기</button><button class="pri" id="rfGo" disabled>이월 실행</button></div>
       <div class="act"><button class="sec" id="rfUndo" disabled>이월 되돌리기</button></div>
       <div class="hint" id="rfInfo" hidden></div>
@@ -1010,7 +1010,7 @@ function rfBuild(data, withText, endIn){
   var texts=[]; if(withText) data.sheets.forEach(function(sh){ sh.formulas.forEach(function(row){ if(String(row[0])==="X" && sh.c0===0) return; row.forEach(function(x){ if(typeof x==="string" && x.charAt(0)!=="=") texts.push(x); }); }); });
   if(withText){ P.end=rfEndOf(endIn)||Roll.dates(texts); P.term=Roll.termOf(texts); if(!P.end) P.noEnd=true; }
   data.sheets.forEach(function(sh){
-    var p=Roll.planAny(sh), tx=[];
+    var p=$("rfNum").checked? Roll.planAny(sh) : {moves:[],clears:[],flags:[]}, tx=[];
     if(withText && P.end) for(var i=0, tid="", tk=0;i<sh.formulas.length;i++){ var row=sh.formulas[i]; if(sh.c0===0 && String(row[0])==="X") continue;
       var tm=sh.c0===0? /^T(\d+)\.\d+/.exec(String(row[0])) : null; if(tm){ if(tm[1]!==tid){ tid=tm[1]; tk=0; } if(!tk && sh.values[i].some(function(x){return typeof x==="number";})) tk=1; } var dataCell=!!tm && tk>0;
       for(var j=(sh.c0===0?1:0); j<row.length; j++){ var kept=[], nv=Roll.shiftText(row[j], P.end, 1, P.term, kept, dataCell); if(nv!==null) tx.push({r:sh.r0+i, c:sh.c0+j, old:row[j], nv:nv}); if(kept.length) p.flags.push({r:sh.r0+i, c:sh.c0+j, text:"넘기지 않은 날짜 "+kept.join(", ")+": 기간을 가리키는지 불분명합니다. "+String(row[j]).replace(/\s+/g," ").slice(0,60)}); } }
@@ -1339,7 +1339,7 @@ $("smpGo").addEventListener("click",drawSample);
 $("musGo").addEventListener("click",makeMus);
 $("rfScan").addEventListener("click",rfScan); $("rfGo").addEventListener("click",rfGo); $("rfUndo").addEventListener("click",rfUndo);
 $("rfList").addEventListener("click",function(e){ var b=e.target.closest("button"); if(b) go(b.dataset.sh,b.dataset.ad); });
-["rfTxt","rfOne","rfEnd"].forEach(function(id){ $(id).addEventListener("change",function(){ $("rfGo").disabled=true; }); });
+["rfTxt","rfOne","rfEnd","rfNum"].forEach(function(id){ $(id).addEventListener("change",function(){ $("rfGo").disabled=true; }); });
 ["musPM","musM"].forEach(function(id){ $(id).addEventListener("input",function(){ var v=this.value.replace(/[^\d]/g,""); this.value=v? Number(v).toLocaleString("en-US") : ""; }); });
 $("musIRMM").addEventListener("change",function(){ $("musR").value=MUS_IRMM[this.value]; });
 $("musPick").addEventListener("click",function(){ $("musFile").value=""; $("musFile").click(); });
