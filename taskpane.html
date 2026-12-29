@@ -1012,7 +1012,7 @@ function rfBuild(data, withText, endIn){
   data.sheets.forEach(function(sh){
     var p=Roll.planAny(sh), tx=[];
     if(withText && P.end) for(var i=0, tid="", tk=0;i<sh.formulas.length;i++){ var row=sh.formulas[i]; if(sh.c0===0 && String(row[0])==="X") continue;
-      var tm=sh.c0===0? /^T(\d+)\.\d+/.exec(String(row[0])) : null; if(tm){ if(tm[1]!==tid){ tid=tm[1]; tk=0; } tk++; } var dataCell=!!tm && tk>3;
+      var tm=sh.c0===0? /^T(\d+)\.\d+/.exec(String(row[0])) : null; if(tm){ if(tm[1]!==tid){ tid=tm[1]; tk=0; } if(!tk && sh.values[i].some(function(x){return typeof x==="number";})) tk=1; } var dataCell=!!tm && tk>0;
       for(var j=(sh.c0===0?1:0); j<row.length; j++){ var kept=[], nv=Roll.shiftText(row[j], P.end, 1, P.term, kept, dataCell); if(nv!==null) tx.push({r:sh.r0+i, c:sh.c0+j, old:row[j], nv:nv}); if(kept.length) p.flags.push({r:sh.r0+i, c:sh.c0+j, text:"넘기지 않은 날짜 "+kept.join(", ")+": 기간을 가리키는지 불분명합니다. "+String(row[j]).replace(/\s+/g," ").slice(0,60)}); } }
     if(!p.moves.length && !p.clears.length && !p.flags.length && !tx.length) return;
     P.sheets.push({name:sh.name, moves:p.moves, clears:p.clears, flags:p.flags, texts:tx});
