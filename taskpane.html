@@ -252,7 +252,7 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
     <div class="sect">
       <div class="lab">다음 연도로 이월</div>
       <div class="hint" style="padding-bottom:6px">주석 시트의 당기 금액을 전기 자리로 옮기고 당기 입력칸을 비웁니다. 수식과 글자 칸은 그대로 둡니다. 미리보기로 먼저 확인하고, 실행 전에 파일을 다른 이름으로 저장해 두세요.</div>
-      <div class="find"><input id="rfEnd" placeholder="이월 전 당기말 (예: 2025-12-31)" aria-label="이월 전 당기말" title="문구 날짜를 넘길 때 기준이 되는 이월 전 당기말. 비워 두면 시트에서 찾습니다"></div>
+      <div class="find"><input id="rfEnd" style="text-align:left" placeholder="이월 전 당기말 (예: 2025-12-31)" aria-label="이월 전 당기말" title="문구 날짜를 넘길 때 기준이 되는 이월 전 당기말. 비워 두면 시트에서 찾습니다"></div>
       <div class="hint" style="padding:6px 12px 0"><label style="display:inline-flex;gap:6px;align-items:center;margin-right:12px"><input type="checkbox" id="rfTxt" checked>문구의 기수, 날짜도 한 해 넘기기</label><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="rfOne">지금 시트만</label></div>
       <div class="act" style="padding-top:8px"><button class="sec" id="rfScan">미리보기</button><button class="pri" id="rfGo" disabled>이월 실행</button></div>
       <div class="act"><button class="sec" id="rfUndo" disabled>이월 되돌리기</button></div>
@@ -489,7 +489,7 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
   function periodCtx(rest, depth) {
     const s = String(rest).replace(/\n/g, " ").replace(/^[\s\u3000\u00a0]+/, "");
     if (s === "" || /^[)\]>）〕]/.test(s)) return true;
-    if (/^(현재|까지|부터|기준|로\s*종료|에\s*종료|자로\s*종료|종료|로\s*개시|로\s*시작)/.test(s)) return true;
+    if (/^(현재|이후의|까지|부터|기준|로\s*종료|에\s*종료|자로\s*종료|종료|로\s*개시|로\s*시작)/.test(s)) return true;
     if (/^[(（\[]?\s*(당|전)\s*(기|분기|반기)?\s*(초|말)/.test(s) || /^[(（\[][^)）\]]{0,12}(당|전)\s*(기|분기|반기)\s*(초|말)/.test(s)) return true;
     const m = /^(과|와|및|,|~|∼|-|–)\s*/.exec(s);
     if (m && (depth || 0) < 4) { const t = s.slice(m[0].length), d = DANY.exec(t); if (d) return periodCtx(t.slice(d[0].length), (depth || 0) + 1); }
@@ -988,7 +988,7 @@ var RFLOG="이월내역";
 function rfTargets(names, active, one){
   if(one) return [active];
   var tagged={}; (S.notes||[]).forEach(function(n){tagged[n.n]=1;});
-  return names.filter(function(n){ return !/^새주석/.test(n) && n!==RFLOG && (/^\d+(-\d+)?$/.test(n) || tagged[n]); });
+  return names.filter(function(n){ return !/^새주석/.test(n) && n!==RFLOG && n!=="보고서입력" && n.charAt(0)!=="_" && (/^\d+(-\d+)?$/.test(n) || tagged[n]); });
 }
 async function rfRead(ctx, one){
   var wss=ctx.workbook.worksheets, act=wss.getActiveWorksheet(); wss.load("items/name"); act.load("name"); await ctx.sync();
@@ -1042,6 +1042,7 @@ async function rfScan(){
     S.rf=P; rfShow(P,false);
     if(!P.merged) $("rfInfo").textContent+=" 이 엑셀 버전에서는 합친 칸 정보를 읽지 못해, 머리글이 합쳐진 표는 일부만 옮겨질 수 있습니다.";
     $("rfGo").disabled=!(P.nm||P.nc||P.nt);
+    if($("rfUndo").disabled===false){ $("rfGo").disabled=true; $("rfInfo").textContent="이 파일에는 이미 이월한 기록('"+RFLOG+"' 시트)이 있습니다. 한 번 더 넘기면 날짜가 두 해 넘어가므로 실행을 막았습니다. 다시 하려면 '이월 되돌리기'를 누르거나, 이월을 확정했다면 '"+RFLOG+"' 시트를 지운 뒤 미리보기를 눌러 주세요. (지금 다시 하면: "+$("rfInfo").textContent+")"; }
     if(!P.sheets.length) $("rfInfo").textContent="옮길 칸을 찾지 못했습니다. 주석 시트(숫자 이름 시트나 A열에 표 표시가 있는 시트)가 있는지 확인해 주세요.";
   }catch(e){ $("rfInfo").hidden=false; $("rfInfo").textContent="읽지 못했습니다: "+(e.message||e); }
 }
@@ -1057,7 +1058,7 @@ async function rfGo(){
   try{
     var P=null;
     await Excel.run(async function(ctx){
-      var d=await rfRead(ctx,$("rfOne").checked); P=rfBuild(d,$("rfTxt").checked,$("rfEnd").value);
+      var d=await rfRead(ctx,$("rfOne").checked); if(d.hasLog){ P={blocked:true}; return; } P=rfBuild(d,$("rfTxt").checked,$("rfEnd").value);
       if(!(P.nm||P.nc||P.nt)) return;
       var log=[], fl=[];
       P.sheets.forEach(function(sh){ var ws=ctx.workbook.worksheets.getItem(sh.name), items=[];
@@ -1080,7 +1081,8 @@ async function rfGo(){
       lw.getRange("A:A").format.columnWidth=50; lw.getRange("D:E").format.columnWidth=110; lw.getRange("F:F").format.columnWidth=110; lw.getRange("J:J").format.columnWidth=420;
       await ctx.sync();
     });
-    if(P && (P.nm||P.nc||P.nt)){ rfShow(P,true); $("rfUndo").disabled=false; S.rf=null; refresh(); }
+    if(P && P.blocked){ $("rfInfo").textContent="이미 이월한 기록('"+RFLOG+"' 시트)이 있어 실행하지 않았습니다."; }
+    else if(P && (P.nm||P.nc||P.nt)){ rfShow(P,true); $("rfUndo").disabled=false; S.rf=null; refresh(); }
     else { $("rfInfo").textContent="옮길 칸이 없습니다."; }
   }catch(e){ $("rfInfo").textContent="이월하지 못했습니다: "+(e.message||e)+" 일부만 바뀌었을 수 있으니 저장하지 말고 파일을 닫았다 다시 열어 주세요."; btn.disabled=false; }
 }
