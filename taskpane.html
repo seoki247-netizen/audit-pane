@@ -259,6 +259,16 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
       <div class="hint" id="rfInfo" hidden></div>
       <div id="rfList"></div>
     </div>
+    <div class="sect">
+      <div class="lab">다음 연도로 이월</div>
+      <div class="hint" style="padding-bottom:6px">주석 시트의 당기 금액을 전기 자리로 옮기고 당기 입력칸을 비웁니다. 수식과 글자 칸은 그대로 둡니다. 미리보기로 먼저 확인하고, 실행 전에 파일을 다른 이름으로 저장해 두세요.</div>
+      <div class="find"><input id="rfEnd" placeholder="이월 전 당기말 (예: 2025-12-31)" aria-label="이월 전 당기말" title="문구 날짜를 넘길 때 기준이 되는 이월 전 당기말. 비워 두면 시트에서 찾습니다"></div>
+      <div class="hint" style="padding:6px 12px 0"><label style="display:inline-flex;gap:6px;align-items:center;margin-right:12px"><input type="checkbox" id="rfTxt" checked>문구의 기수, 날짜도 한 해 넘기기</label><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="rfOne">지금 시트만</label></div>
+      <div class="act" style="padding-top:8px"><button class="sec" id="rfScan">미리보기</button><button class="pri" id="rfGo" disabled>이월 실행</button></div>
+      <div class="act"><button class="sec" id="rfUndo" disabled>이월 되돌리기</button></div>
+      <div class="hint" id="rfInfo" hidden></div>
+      <div id="rfList"></div>
+    </div>
   </section>
   <section class="view" id="v-amt">
     <div class="sel"><div class="cap">선택한 범위<span class="ref" id="selAddr" hidden></span><button class="copy" id="copy">합계 복사</button></div><div class="sum num" id="sSum">0</div></div>
@@ -501,6 +511,194 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
     let t = text;
     for (const re of [D1, D2, D3]) { re.lastIndex = 0; t = t.replace(re, function (m, y, a, mo, b, d, c) { const at = arguments[arguments.length - 2], src = arguments[arguments.length - 1];
       if (!isB(+y, +mo, +d)) return m; if (!periodCtx(src.slice(at + m.length))) { if (kept) kept.push(m); return m; }
+      return (+y + delta) + a + mo + b + d + (typeof c === "string" ? c : ""); }); }
+    if (term != null) t = t.replace(TERM, (m, a, n, b) => (+n === term || +n === term - 1) ? a + (+n + delta) + b : m);
+    return t === text ? null : t;
+  }
+  function termOf(texts) { for (const t of texts) { if (typeof t !== "string") continue; const m = /제\s*(\d+)\s*\(\s*당\s*\)\s*기/.exec(t); if (m) return +m[1]; } return null; }
+  const api = { periodCtx, plan, planTagged, planAny, tagged, dates, bounds, shiftText, termOf, colS };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Roll = api;
+})(typeof self !== "undefined" ? self : this);
+
+</script>
+<script>
+// 주석 시트 이월 계획. 엑셀 패널과 node 공용. scripts/rollforward.py 와 같은 규칙.
+//  Roll.plan({name, r0, c0, values, formulas, merges:[[r1,c1,r2,c2],...]}) -> {moves, clears, flags}
+//    values, formulas: 사용 범위의 2차원 배열(빈 칸 ""), r0, c0: 사용 범위의 시작(0부터), merges: 시트 기준 0부터
+//    moves: [{r, c, old, nv, src:[r,c], how}]  전기 칸 <- 당기 값,  clears: [{r, c, old, how}] 당기 입력칸 비움
+//  Roll.dates(texts) -> 가장 그럴듯한 당기말 [y,m,d] | null
+//  Roll.shiftText(text, end, delta, term) -> 바뀐 글 | null
+(function (root) {
+  const CUR = /^당기(말)?$/;
+  const norm = s => String(s).replace(/[①②③④⑤⑥⑦⑧⑨⑩]|\(\d+\)|\s/g, "");
+  function plan(sh) {
+    const V = sh.values, F = sh.formulas, R = V.length, C = R ? V[0].length : 0, r0 = sh.r0 || 0, c0 = sh.c0 || 0;
+    // 시트 좌표(0부터)로 읽는 도우미. 열 1 = B
+    const fm = (r, c) => { const i = r - r0, j = c - c0; return i < 0 || j < 0 || i >= R || j >= C ? "" : F[i][j]; };
+    const vl = (r, c) => { const i = r - r0, j = c - c0; return i < 0 || j < 0 || i >= R || j >= C ? "" : V[i][j]; };
+    const maxR = r0 + R - 1, maxC = c0 + C - 1;
+    const isF = (r, c) => { const x = fm(r, c); return typeof x === "string" && x.charAt(0) === "="; };
+    const isN = (r, c) => typeof fm(r, c) === "number";
+    const isS = (r, c) => { const x = fm(r, c); return typeof x === "string" && x !== "" && x.charAt(0) !== "="; };
+    const empty = (r, c) => fm(r, c) === "" || fm(r, c) == null;
+    const mg = {}; (sh.merges || []).forEach(m => { for (let r = m[0]; r <= m[2]; r++) for (let c = m[1]; c <= m[3]; c++) mg[r + "," + c] = m[3] - m[1] + 1; });
+    const width = (r, c) => mg[r + "," + c] || 1;
+    const tableRows = (start, c1) => { const rows = []; let r = start; while (r <= maxR) { let all = true; for (let c = 1; c <= c1; c++) if (!empty(r, c)) { all = false; break; } if (all) break; rows.push(r); r++; } return rows; };
+    const moves = [], clears = [], flags = [], done = {};
+    function move(sr, sc, dr, dc, how) {
+      if (isF(dr, dc)) return;
+      if (!isN(dr, dc) && !empty(dr, dc)) return;                       // 글자 칸
+      let nv;
+      if (isF(sr, sc)) nv = vl(sr, sc); else if (isN(sr, sc)) nv = fm(sr, sc); else return;
+      if (typeof nv !== "number") return;                              // 수식 결과가 글자, 오류, 빈 값
+      moves.push({ r: dr, c: dc, old: fm(dr, dc), nv, src: [sr, sc], how });
+    }
+    function clear(cells, how) { cells.forEach(p => { if (isN(p[0], p[1]) && fm(p[0], p[1]) !== 0) clears.push({ r: p[0], c: p[1], old: fm(p[0], p[1]), how }); }); }
+    // 1) 같은 줄의 당기, 전기 열 쌍
+    for (let r = r0; r <= maxR; r++) {
+      const heads = []; for (let c = c0; c <= maxC; c++) if (isS(r, c) && CUR.test(String(fm(r, c)).trim())) heads.push(c);
+      for (const hc of heads) {
+        const want = String(fm(r, hc)).trim().replace("당기", "전기"), tw = width(r, hc);
+        let pc = -1; for (let c = c0; c <= maxC; c++) if (isS(r, c) && String(fm(r, c)).trim() === want) { pc = c; break; }
+        if (pc < 0) continue;
+        if (width(r, pc) !== tw) { flags.push({ r, c: hc, text: "당기, 전기 열 폭이 달라 건드리지 않음" }); continue; }
+        const cmax = Math.max(hc, pc) + tw - 1;
+        let start = r + 1;
+        while (start <= maxR) { let anyS = false, anyN = false; for (let i = 0; i < tw; i++) { if (isS(start, hc + i)) anyS = true; if (isN(start, hc + i)) anyN = true; } if (anyS && !anyN) start++; else break; }
+        const rows = tableRows(start, cmax), cur = [];
+        for (const rr of rows) for (let i = 0; i < tw; i++) { const k = rr + "," + (hc + i); if (done[k]) continue; move(rr, hc + i, rr, pc + i, "열 이동"); cur.push([rr, hc + i]); done[k] = 1; }
+        clear(cur, "열 이동");
+      }
+    }
+    // 2) 위아래로 따로 있는 당기 표, 전기 표 (B열 제목)
+    const block = rr => { let r = rr + 1; while (r <= maxR) { let all = true; for (let c = 2; c <= maxC; c++) if (!empty(r, c)) { all = false; break; } if (!all) break; r++; } return tableRows(r, maxC); };
+    for (let r = r0; r <= maxR; r++) {
+      if (!isS(r, 1)) continue; const lab = String(fm(r, 1)); if (lab.indexOf("당기") < 0 || lab.indexOf("전기") >= 0) continue;
+      const key = norm(lab).replace("당기", "전기"); let pr = -1;
+      for (let q = r + 1; q <= maxR; q++) if (isS(q, 1) && norm(fm(q, 1)) === key) { pr = q; break; }
+      if (pr < 0) continue;
+      const b1 = block(r), b2 = block(pr); if (!b1.length || !b2.length) continue;
+      let same = b1.length === b2.length; if (same) for (let i = 0; i < b1.length; i++) if (fm(b1[i], 1) !== fm(b2[i], 1)) { same = false; break; }
+      if (!same) { flags.push({ r, c: 1, text: "당기 표(" + b1.length + "행)와 전기 표(" + b2.length + "행) 모양이 달라 옮기지 않음. 전기 표를 당기 표 모양으로 직접 맞추세요." }); continue; }
+      const cur = [];
+      for (let i = 0; i < b1.length; i++) for (let c = 2; c <= maxC; c++) { const k = b1[i] + "," + c; if (done[k]) continue; move(b1[i], c, b2[i], c, "표 이동"); cur.push([b1[i], c]); done[k] = 1; }
+      clear(cur, "표 이동");
+    }
+    return { moves, clears, flags };
+  }
+
+  // ---------------------------------------------------------------- A열 표시(T표.행)가 있는 주석 시트: 표 단위로 옮긴다 (세팅 때 쓰는 이월과 같은 규칙)
+  const PER = /^[<\[(（]?(?:[①-⑳]|\(\d+\)|\d+\))?(당기|전기|당분기|전분기|당반기|전반기)(말)?[>\])）]?:?$/;
+  const nsp = s => String(s == null ? "" : s).replace(/[\s\u3000\u00a0]+/g, "");
+  const CURH = ["당기", "당기말", "당분기", "당분기말", "당반기", "당반기말"];
+  function tagged(sh) { const V = sh.formulas; if ((sh.c0 || 0) !== 0) return false; for (let i = 0; i < V.length; i++) if (/^T\d+\.\d+/.test(String(V[i][0]))) return true; return false; }
+  function planTagged(sh) {
+    const V = sh.values, F = sh.formulas, R = V.length, C = R ? V[0].length : 0, r0 = sh.r0 || 0, c0 = sh.c0 || 0;
+    const fm = (r, c) => { const i = r - r0, j = c - c0; return i < 0 || j < 0 || i >= R || j >= C ? "" : F[i][j]; };
+    const vl = (r, c) => { const i = r - r0, j = c - c0; return i < 0 || j < 0 || i >= R || j >= C ? "" : V[i][j]; };
+    const maxR = r0 + R - 1, maxC = c0 + C - 1;
+    const isF = (r, c) => { const x = fm(r, c); return typeof x === "string" && x.charAt(0) === "="; };
+    const isN = (r, c) => typeof fm(r, c) === "number";
+    const str = (r, c) => { const x = fm(r, c); return typeof x === "string" && x.charAt(0) !== "=" ? x : ""; };
+    const empty = (r, c) => fm(r, c) === "" || fm(r, c) == null;
+    const span = {}, inner = {}; (sh.merges || []).forEach(m => { span[m[0] + "," + m[1]] = m[3] - m[1] + 1; for (let r = m[0]; r <= m[2]; r++) for (let c = m[1]; c <= m[3]; c++) if (r !== m[0] || c !== m[1]) inner[r + "," + c] = [m[0], m[1]]; });
+    const wid = (r, c) => span[r + "," + c] || 1;
+    // 표: 같은 번호의 T 표시가 있는 첫 줄부터 끝 줄까지(사이에 끼워 넣은 표시 없는 줄 포함, X 줄 제외)
+    const tabs = [], byId = {};
+    for (let r = r0; r <= maxR; r++) { const m = /^T(\d+)\.\d+/.exec(String(fm(r, 0))); if (!m) continue; let t = byId[m[1]]; if (!t) { t = byId[m[1]] = { id: m[1], first: r, last: r }; tabs.push(t); } t.last = r; }
+    tabs.sort((a, b) => a.first - b.first);
+    tabs.forEach(t => { t.rows = []; for (let r = t.first; r <= t.last; r++) { const a = String(fm(r, 0)); if (a === "X" || /^[PL]\d/.test(a)) continue; t.rows.push(r); }
+      let nc = 1; for (let k = 0; k < Math.min(4, t.rows.length); k++) for (let c = 1; c <= maxC; c++) if (str(t.rows[k], c).trim() !== "") nc = Math.max(nc, c + wid(t.rows[k], c) - 1);
+      for (const r of t.rows) for (let c = nc + 1; c <= maxC; c++) if (isN(r, c)) { /* 머리 없는 열의 숫자는 표 밖으로 본다 */ }
+      t.c1 = nc; });
+    const moves = [], clears = [], flags = [], doneCell = {};
+    const ok = (sr, sc, dr, dc) => { if (isF(dr, dc)) return null; if (!isN(dr, dc) && !empty(dr, dc)) return null; const nv = isF(sr, sc) ? vl(sr, sc) : isN(sr, sc) ? fm(sr, sc) : null; return typeof nv === "number" ? nv : null; };
+    const mv = (sr, sc, dr, dc, how) => { const k = sr + "," + sc; if (doneCell[k]) return; const nv = ok(sr, sc, dr, dc); if (nv === null) return; doneCell[k] = 1; moves.push({ r: dr, c: dc, old: fm(dr, dc), nv, src: [sr, sc], how }); if (isN(sr, sc)) clears.push({ r: sr, c: sc, old: fm(sr, sc), how }); };
+    const wipe = (r, c, how) => { if (isN(r, c)) clears.push({ r, c, old: fm(r, c), how }); };
+    // 표 위의 기간 제목(<당기>, ① 전기 등)
+    function periodOf(i) { const t = tabs[i], lo = i ? tabs[i - 1].last + 1 : r0;
+      for (let r = t.first - 1; r >= lo; r--) { if (String(fm(r, 0)) === "X") continue; const v = str(r, 1); if (!v.trim()) continue; const m = PER.exec(nsp(v)); if (m) return m[1].charAt(0); if (/단위/.test(v) && v.length < 20) continue; return null; }
+      return null; }
+    const kk = x => nsp(x).replace(/㈜/g, "").replace(/\(주[\d,]*\)|\(\*+\)/g, "");
+    function labels(t) { return t.rows.map(r => { const x = kk(str(r, 1)); if (!x && inner[r + ",1"]) { const y = kk(str(r, 2)); return y ? "〃" + y : ""; } return x; }); }
+    const occ = L => { const seen = {}; return L.map(x => { seen[x] = (seen[x] || 0) + 1; return x + "\u0001" + seen[x]; }); };
+    function stack(a, b) {
+      const la = labels(a), lb = labels(b), nc = Math.min(a.c1, b.c1);
+      const same = a.rows.length === b.rows.length && a.c1 === b.c1 && la.every((x, i) => x === lb[i]);
+      const oa = occ(la), ob = occ(lb); const pairs = [];
+      if (same) a.rows.forEach((r, i) => pairs.push([i, i])); else oa.forEach((k, i) => { if (la[i] && ob.indexOf(k) >= 0) pairs.push([i, ob.indexOf(k)]); });
+      for (const [ia, ib] of pairs) for (let c = 2; c <= nc; c++) mv(a.rows[ia], c, b.rows[ib], c, "표 이동");
+      if (!same) {
+        lb.forEach((x, i) => { if (x && oa.indexOf(ob[i]) < 0) for (let c = 2; c <= b.c1; c++) wipe(b.rows[i], c, "전기 표에만 있는 행"); });
+        const miss = [], extra = [];
+        la.forEach((x, i) => { if (!x || ob.indexOf(oa[i]) >= 0) return; const r = a.rows[i]; const vals = []; let any = false;
+          for (let c = 2; c <= a.c1; c++) { const v = isF(r, c) ? vl(r, c) : fm(r, c); if (v !== "" && v !== "-" && v != null) any = true; if (isN(r, c)) { if (fm(r, c)) vals.push(colS(c) + "열 " + Math.round(fm(r, c)).toLocaleString("en-US")); wipe(r, c, "당기 표에만 있는 행"); } }
+          if (any) miss.push((str(r, 1) || str(r, 2)).trim() + (vals.length ? "(" + vals.join(", ") + ")" : "")); });
+        lb.forEach((x, i) => { if (x && oa.indexOf(ob[i]) < 0 && ["합계", "계", "소계"].indexOf(x) < 0) extra.push((str(b.rows[i], 1) || str(b.rows[i], 2)).trim()); });
+        flags.push({ r: b.first, c: 1, text: "전기 표 행 구성이 당기 표와 다름: " + ((miss.length ? "전기 표에 행을 넣고 금액 입력: " + miss.join(", ") : "") + (extra.length ? (miss.length ? " / " : "") + "전기 표에서 행 삭제: " + extra.join(", ") : "") || "행 순서나 제목이 달라 제목이 같은 행만 옮김") });
+      }
+    }
+    function cols(t) {
+      for (let h = 0; h < Math.min(4, t.rows.length); h++) { const hr = t.rows[h]; const heads = []; for (let c = 1; c <= t.c1; c++) heads.push([c, nsp(str(hr, c))]);
+        for (const [c, hd] of heads) { if (CURH.indexOf(hd) < 0) continue; const want = hd.replace("당", "전"); const mt = heads.find(x => x[1] === want); if (!mt) continue; const mate = mt[0];
+          const w = wid(hr, c), wm = wid(hr, mate); const oldH = heads.find(x => x[1] === "전" + want || x[1] === want.replace("전기", "전전기")); const body = t.rows.slice(h + 1);
+          if (oldH && w === 1 && wm === 1) for (const r of body) { const nv = ok(r, mate, r, oldH[0]); if (nv !== null) moves.push({ r, c: oldH[0], old: fm(r, oldH[0]), nv, src: [r, mate], how: "전기 -> 전전기" }); }
+          let pairs = []; for (let k = 0; k < w; k++) pairs.push([c + k, mate + k]);
+          if (wm !== w) { const sr = t.rows[h + 1]; const sub = {}; if (sr != null) for (let k = 0; k < wm; k++) sub[nsp(str(sr, mate + k))] = mate + k; pairs = []; const lost = [];
+            for (let k = 0; k < w; k++) { const nm = sr != null ? nsp(str(sr, c + k)) : ""; if (nm in sub) pairs.push([c + k, sub[nm]]); else lost.push(sr != null ? str(sr, c + k) : ""); }
+            flags.push({ r: t.first, c: 1, text: "당기, 전기 열 구성이 다름: " + (lost.length ? "전기 쪽에 열 추가 필요: " + lost.join(", ") : "제목이 같은 열만 옮김") });
+            for (let cm = mate; cm < mate + wm; cm++) for (const r of t.rows.slice(h + 2)) if (!pairs.some(p => p[1] === cm)) wipe(r, cm, "전기 열 구성이 다름"); }
+          for (const r of body) for (const [cs, cd] of pairs) mv(r, cs, r, cd, "열 이동");
+        } }
+    }
+    const per = tabs.map((t, i) => periodOf(i)), used = {};
+    for (let i = 0; i < tabs.length - 1; i++) if (per[i] === "당" && per[i + 1] === "전") { stack(tabs[i], tabs[i + 1]); used[i] = used[i + 1] = 1; }
+    // 문장 제목으로 나뉜 당기 표, 전기 표: "(1) 당기 중 ..." / "(2) 전기 중 ..."
+    const after = r => tabs.findIndex(t => t.first > r);
+    for (let r = r0; r <= maxR; r++) { const lab = str(r, 1); if (!lab || lab.indexOf("당기") < 0 || lab.indexOf("전기") >= 0 || /^T\d/.test(String(fm(r, 0)))) continue;
+      const key = norm(lab).replace("당기", "전기"); let pr = -1; for (let q = r + 1; q <= maxR; q++) if (!/^T\d/.test(String(fm(q, 0))) && str(q, 1) && norm(str(q, 1)) === key) { pr = q; break; }
+      if (pr < 0) continue; const ia = after(r), ib = after(pr); if (ia < 0 || ib < 0 || ia === ib || used[ia] || used[ib] || tabs[ia].first > pr) continue;
+      stack(tabs[ia], tabs[ib]); used[ia] = used[ib] = 1; }
+    tabs.forEach((t, i) => { if (!used[i]) cols(t); });
+    // 같은 칸을 두 번 건드리지 않게 정리(옮겨 받은 칸은 비우지 않는다)
+    const got = {}; moves.forEach(m => got[m.r + "," + m.c] = 1); const seen = {};
+    return { moves, clears: clears.filter(x => { const k = x.r + "," + x.c; if (got[k] || seen[k]) return false; seen[k] = 1; return true; }), flags, tables: tabs.length };
+  }
+  const colS = c => { let s = "", n = c + 1; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; };
+  function planAny(sh) { return tagged(sh) ? planTagged(sh) : plan(sh); }
+  // ---------------------------------------------------------------- 문구의 날짜
+  const D1 = /(\d{4})(\s*년\s*)(\d{1,2})(\s*월\s*)(\d{1,2})(\s*일)/g, D2 = /(?<![\d.,])(\d{4})(\s*\.\s*)(\d{1,2})(\s*\.\s*)(\d{1,2})(?![\d])/g, D3 = /(?<!\d)(\d{4})(-)(\d{2})(-)(\d{2})(?!\d)/g;
+  const TERM = /(제\s*)(\d+)(\s*(?:\(\s*(?:당|전)\s*\))?\s*기)/g;
+  function dates(texts) {
+    for (const t of texts) { if (typeof t !== "string") continue; const m = /제\s*\d+\s*\(\s*당\s*\)\s*기[^제]{0,40}?부터\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*까지/.exec(t) || /제\s*\d+\s*\(\s*당\s*\)\s*기말?\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*현재/.exec(t); if (m) return [+m[1], +m[2], +m[3]]; }
+    const cnt = {}; for (const t of texts) { if (typeof t !== "string" || t.length < 8) continue; for (const re of [D1, D2]) { re.lastIndex = 0; let m; while ((m = re.exec(t))) { const y = +m[1], mo = +m[3], d = +m[5]; if (y < 1990 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) continue; const k = y * 10000 + mo * 100 + d; cnt[k] = (cnt[k] || 0) + 1; } re.lastIndex = 0; } }
+    let top = 0; for (const k in cnt) if (cnt[k] > top) top = cnt[k]; if (!top) return null;
+    let best = 0; for (const k in cnt) if (cnt[k] >= Math.max(1, top / 3) && +k > best) { const mo = Math.floor(+k / 100) % 100, d = +k % 100; if (d === new Date(Math.floor(+k / 10000), mo, 0).getDate()) best = +k; }   // 월말만
+    if (!best) return null; return [Math.floor(best / 10000), Math.floor(best / 100) % 100, best % 100];
+  }
+  function bounds(end) {
+    const pe = [end[0] - 1, end[1], end[2] === 29 && end[1] === 2 ? 28 : end[2]];
+    if (end[1] === 2 && end[2] >= 28) { pe[2] = new Date(pe[0], 2, 0).getDate(); }
+    const nx = new Date(pe[0], pe[1] - 1, pe[2] + 1), cs = [nx.getFullYear(), nx.getMonth() + 1, nx.getDate()], ps = [cs[0] - 1, cs[1], cs[2]];
+    return [end, pe, cs, ps];
+  }
+  // 결산일, 기초일이 '기간'을 가리키는 자리인지: 뒤에 현재, 까지, 부터, 종료 등이 오거나 날짜만 있는 칸. 재평가일, 계약일처럼 사실을 적은 날짜는 넘기지 않는다
+  const DANY = /^(\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일|\d{4}\s*\.\s*\d{1,2}\s*\.\s*\d{1,2}\.?|\d{4}-\d{2}-\d{2})/;
+  function periodCtx(rest, depth) {
+    const s = String(rest).replace(/\n/g, " ").replace(/^[\s\u3000\u00a0]+/, "");
+    if (s === "" || /^[)\]>）〕]/.test(s)) return true;
+    if (/^(현재|까지|부터|기준|로\s*종료|에\s*종료|자로\s*종료|종료|로\s*개시|로\s*시작)/.test(s)) return true;
+    if (/^[(（\[]?\s*(당|전)\s*(기|분기|반기)?\s*(초|말)/.test(s) || /^[(（\[][^)）\]]{0,12}(당|전)\s*(기|분기|반기)\s*(초|말)/.test(s)) return true;
+    const m = /^(과|와|및|,|~|∼|-|–)\s*/.exec(s);
+    if (m && (depth || 0) < 4) { const t = s.slice(m[0].length), d = DANY.exec(t); if (d) return periodCtx(t.slice(d[0].length), (depth || 0) + 1); }
+    return false;
+  }
+  function shiftText(text, end, delta, term, kept, dataCell) {
+    if (typeof text !== "string" || text.length < 4 || text.charAt(0) === "=") return null;
+    const B = bounds(end), isB = (y, mo, d) => B.some(b => b[0] === y && b[1] === mo && b[2] === d);
+    let t = text;
+    for (const re of [D1, D2, D3]) { re.lastIndex = 0; t = t.replace(re, function (m, y, a, mo, b, d, c) { const at = arguments[arguments.length - 2], src = arguments[arguments.length - 1];
+      if (!isB(+y, +mo, +d)) return m; if (!periodCtx(src.slice(at + m.length)) || (dataCell && src.replace(/[\s\u3000\u00a0.]/g, "") === m.replace(/[\s.]/g, ""))) { if (kept) kept.push(m); return m; }
       return (+y + delta) + a + mo + b + d + (typeof c === "string" ? c : ""); }); }
     if (term != null) t = t.replace(TERM, (m, a, n, b) => (+n === term || +n === term - 1) ? a + (+n + delta) + b : m);
     return t === text ? null : t;
@@ -1103,6 +1301,128 @@ async function rfUndo(){
     if(!none) refresh();
   }catch(e){ $("rfInfo").hidden=false; $("rfInfo").textContent="되돌리지 못했습니다: "+(e.message||e); }
 }
+
+/* ---------------- 주석 이월 ---------------- */
+var RFLOG="이월내역";
+function rfTargets(names, active, one){
+  if(one) return [active];
+  var tagged={}; (S.notes||[]).forEach(function(n){tagged[n.n]=1;});
+  return names.filter(function(n){ return !/^새주석/.test(n) && n!==RFLOG && (/^\d+(-\d+)?$/.test(n) || tagged[n]); });
+}
+async function rfRead(ctx, one){
+  var wss=ctx.workbook.worksheets, act=wss.getActiveWorksheet(); wss.load("items/name"); act.load("name"); await ctx.sync();
+  var names=wss.items.map(function(x){return x.name;}), tg=rfTargets(names, act.name, one);
+  var canMg=false; try{ canMg=Office.context.requirements.isSetSupported("ExcelApi","1.13"); }catch(e){}
+  var L=tg.map(function(n){ var ws=wss.getItem(n), ur=ws.getUsedRangeOrNullObject(); ur.load("isNullObject,values,formulas,rowIndex,columnIndex"); var mg=null;
+    if(canMg){ mg=ur.getMergedAreasOrNullObject(); mg.load("isNullObject,areas/items/rowIndex,areas/items/columnIndex,areas/items/rowCount,areas/items/columnCount"); }
+    return {n:n, ur:ur, mg:mg}; });
+  try{ await ctx.sync(); }catch(e){ if(!canMg) throw e; canMg=false; L=tg.map(function(n){ var ur=wss.getItem(n).getUsedRangeOrNullObject(); ur.load("isNullObject,values,formulas,rowIndex,columnIndex"); return {n:n, ur:ur, mg:null}; }); await ctx.sync(); }
+  var out=[];
+  L.forEach(function(x){ if(x.ur.isNullObject) return; var merges=[];
+    if(x.mg && !x.mg.isNullObject) x.mg.areas.items.forEach(function(a){ merges.push([a.rowIndex,a.columnIndex,a.rowIndex+a.rowCount-1,a.columnIndex+a.columnCount-1]); });
+    out.push({name:x.n, r0:x.ur.rowIndex, c0:x.ur.columnIndex, values:x.ur.values, formulas:x.ur.formulas, merges:merges}); });
+  return {sheets:out, merged:canMg, hasLog:names.indexOf(RFLOG)>=0};
+}
+function rfEndOf(str){ var m=/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec(String(str||"")); if(!m) return null; var y=+m[1], mo=+m[2], d=+m[3]; return (y>1990&&y<2100&&mo>=1&&mo<=12&&d>=1&&d<=31)? [y,mo,d] : null; }
+function rfBuild(data, withText, endIn){
+  var P={sheets:[], nm:0, nc:0, nt:0, nf:0, end:null, term:null, noEnd:false};
+  var texts=[]; if(withText) data.sheets.forEach(function(sh){ sh.formulas.forEach(function(row){ if(String(row[0])==="X" && sh.c0===0) return; row.forEach(function(x){ if(typeof x==="string" && x.charAt(0)!=="=") texts.push(x); }); }); });
+  if(withText){ P.end=rfEndOf(endIn)||Roll.dates(texts); P.term=Roll.termOf(texts); if(!P.end) P.noEnd=true; }
+  data.sheets.forEach(function(sh){
+    var p=Roll.planAny(sh), tx=[];
+    if(withText && P.end) for(var i=0, tid="", tk=0;i<sh.formulas.length;i++){ var row=sh.formulas[i]; if(sh.c0===0 && String(row[0])==="X") continue;
+      var tm=sh.c0===0? /^T(\d+)\.\d+/.exec(String(row[0])) : null; if(tm){ if(tm[1]!==tid){ tid=tm[1]; tk=0; } tk++; } var dataCell=!!tm && tk>3;
+      for(var j=(sh.c0===0?1:0); j<row.length; j++){ var kept=[], nv=Roll.shiftText(row[j], P.end, 1, P.term, kept, dataCell); if(nv!==null) tx.push({r:sh.r0+i, c:sh.c0+j, old:row[j], nv:nv}); if(kept.length) p.flags.push({r:sh.r0+i, c:sh.c0+j, text:"넘기지 않은 날짜 "+kept.join(", ")+": 기간을 가리키는지 불분명합니다. "+String(row[j]).replace(/\s+/g," ").slice(0,60)}); } }
+    if(!p.moves.length && !p.clears.length && !p.flags.length && !tx.length) return;
+    P.sheets.push({name:sh.name, moves:p.moves, clears:p.clears, flags:p.flags, texts:tx});
+    P.nm+=p.moves.length; P.nc+=p.clears.length; P.nf+=p.flags.length; P.nt+=tx.length;
+  });
+  return P;
+}
+function rfShow(P, done){
+  var info=$("rfInfo"), L=$("rfList"); info.hidden=false;
+  if(P.end && !$("rfEnd").value) $("rfEnd").value=P.end[0]+"-"+("0"+P.end[1]).slice(-2)+"-"+("0"+P.end[2]).slice(-2);
+  var t=(done?"이월했습니다. ":"")+"주석 시트 "+P.sheets.length+"개: 전기로 옮"+(done?"긴":"길")+" 칸 "+fmt(P.nm)+", 비"+(done?"운":"울")+" 당기 칸 "+fmt(P.nc)+(P.nt||$("rfTxt").checked? ", 날짜를 고"+(done?"친":"칠")+" 글 "+fmt(P.nt):"")+", 직접 볼 곳 "+fmt(P.nf)+".";
+  if(P.noEnd) t+=" 이월 전 당기말을 찾지 못해 문구 날짜는 넘기지 않습니다. 위 칸에 날짜를 적고 다시 미리보기를 눌러 주세요.";
+  else if(P.end && $("rfTxt").checked) t+=" 문구는 "+P.end[0]+"년 "+P.end[1]+"월 "+P.end[2]+"일을 당기말로 보고 결산일, 기초일"+(P.term!=null?", 제 "+P.term+" 기":"")+"만 한 해 넘깁니다.";
+  if(done) t+=" 바꾼 칸은 '"+RFLOG+"' 시트에 이전 값과 함께 적어 두었습니다.";
+  info.textContent=t;
+  var h="";
+  P.sheets.forEach(function(sh){ sh.flags.forEach(function(f){ h+='<button class="zr" data-sh="'+esc(sh.name)+'" data-ad="'+Roll.colS(f.c)+(f.r+1)+'"><span class="nm">'+(/^\d/.test(sh.name)?"주석 ":"")+esc(sh.name)+" "+Roll.colS(f.c)+(f.r+1)+'</span><span class="ds" style="white-space:normal;line-height:1.5">'+esc(f.text)+'</span></button>'; }); });
+  var ex=[]; P.sheets.forEach(function(sh){ sh.texts.forEach(function(x){ if(ex.length<4) ex.push([sh.name, x]); }); });
+  ex.forEach(function(e){ h+='<button class="zr" data-sh="'+esc(e[0])+'" data-ad="'+Roll.colS(e[1].c)+(e[1].r+1)+'"><span class="nm">'+(/^\d/.test(e[0])?"주석 ":"")+esc(e[0])+" "+Roll.colS(e[1].c)+(e[1].r+1)+' 문구</span><span class="ds" style="white-space:normal;line-height:1.5">'+esc(String(e[1].nv).replace(/\s+/g," ").slice(0,90))+'</span></button>'; });
+  L.innerHTML=h;
+}
+async function rfScan(){
+  if(!S.inExcel){ $("rfInfo").hidden=false; $("rfInfo").textContent="엑셀 안에서 열었을 때 쓸 수 있습니다."; return; }
+  try{
+    var P=null;
+    await Excel.run(async function(ctx){ var d=await rfRead(ctx,$("rfOne").checked); P=rfBuild(d,$("rfTxt").checked,$("rfEnd").value); P.merged=d.merged; $("rfUndo").disabled=!d.hasLog; });
+    S.rf=P; rfShow(P,false);
+    if(!P.merged) $("rfInfo").textContent+=" 이 엑셀 버전에서는 합친 칸 정보를 읽지 못해, 머리글이 합쳐진 표는 일부만 옮겨질 수 있습니다.";
+    $("rfGo").disabled=!(P.nm||P.nc||P.nt);
+    if(!P.sheets.length) $("rfInfo").textContent="옮길 칸을 찾지 못했습니다. 주석 시트(숫자 이름 시트나 A열에 표 표시가 있는 시트)가 있는지 확인해 주세요.";
+  }catch(e){ $("rfInfo").hidden=false; $("rfInfo").textContent="읽지 못했습니다: "+(e.message||e); }
+}
+function rfRuns(items){ /* 같은 열에서 이어진 줄끼리 묶는다 */
+  items.sort(function(a,b){return a.c-b.c||a.r-b.r;}); var runs=[], cur=null;
+  items.forEach(function(x){ if(cur && cur.c===x.c && cur.r+cur.v.length===x.r) cur.v.push([x.v]); else { cur={r:x.r,c:x.c,v:[[x.v]]}; runs.push(cur); } });
+  return runs;
+}
+function rfTextV(s){ return typeof s==="string" && s!=="" ? "'"+s : s; }
+async function rfGo(){
+  if(!S.inExcel || !S.rf) return;
+  var btn=$("rfGo"); btn.disabled=true; $("rfInfo").textContent="이월하는 중입니다...";
+  try{
+    var P=null;
+    await Excel.run(async function(ctx){
+      var d=await rfRead(ctx,$("rfOne").checked); P=rfBuild(d,$("rfTxt").checked,$("rfEnd").value);
+      if(!(P.nm||P.nc||P.nt)) return;
+      var log=[], fl=[];
+      P.sheets.forEach(function(sh){ var ws=ctx.workbook.worksheets.getItem(sh.name), items=[];
+        sh.moves.forEach(function(m){ items.push({r:m.r,c:m.c,v:m.nv}); log.push([sh.name, Roll.colS(m.c)+(m.r+1), m.how, m.old, m.nv, "당기 "+Roll.colS(m.src[1])+(m.src[0]+1)]); });
+        sh.clears.forEach(function(m){ items.push({r:m.r,c:m.c,v:""}); log.push([sh.name, Roll.colS(m.c)+(m.r+1), m.how, m.old, "", "당기 입력칸 비움"]); });
+        sh.texts.forEach(function(m){ items.push({r:m.r,c:m.c,v:rfTextV(m.nv)}); log.push([sh.name, Roll.colS(m.c)+(m.r+1), "문구 날짜", rfTextV(m.old), rfTextV(m.nv), ""]); });
+        sh.flags.forEach(function(f){ fl.push([sh.name, Roll.colS(f.c)+(f.r+1), f.text]); });
+        rfRuns(items).forEach(function(run){ ws.getRangeByIndexes(run.r, run.c, run.v.length, 1).values=run.v; });
+      });
+      var old=ctx.workbook.worksheets.getItemOrNullObject(RFLOG); old.load("isNullObject"); await ctx.sync();
+      if(!old.isNullObject) old.delete();
+      var lw=ctx.workbook.worksheets.add(RFLOG), now=new Date();
+      var head=[["주석 이월 내역", now.getFullYear()+"-"+("0"+(now.getMonth()+1)).slice(-2)+"-"+("0"+now.getDate()).slice(-2)+" "+("0"+now.getHours()).slice(-2)+":"+("0"+now.getMinutes()).slice(-2), "", "", "", ""],["이 시트가 있어야 패널의 '이월 되돌리기'를 쓸 수 있습니다. 확인이 끝나면 지워도 됩니다.","","","","",""],["","","","","",""],["시트","칸","방식","이전 값","새 값","출처"]];
+      lw.getRangeByIndexes(0,0,4,6).values=head;
+      lw.getRangeByIndexes(4,1,Math.max(log.length,1),1).numberFormat=[["@"]];
+      if(log.length){ for(var k=0;k<log.length;k+=2000){ var part=log.slice(k,k+2000).map(function(r){ return [rfTextV(String(r[0])), r[1], r[2], r[3], r[4], r[5]]; }); lw.getRangeByIndexes(4+k,0,part.length,6).values=part; } }
+      lw.getRangeByIndexes(3,7,1,3).values=[["직접 볼 곳: 시트","위치","내용"]];
+      if(fl.length) lw.getRangeByIndexes(4,7,fl.length,3).values=fl.map(function(r){return [rfTextV(String(r[0])), r[1], r[2]];});
+      lw.getRange("A1").format.font.bold=true; lw.getRange("A4:J4").format.font.bold=true; lw.getRange("D:E").numberFormat=[["#,##0;(#,##0);-;@"]];
+      lw.getRange("A:A").format.columnWidth=50; lw.getRange("D:E").format.columnWidth=110; lw.getRange("F:F").format.columnWidth=110; lw.getRange("J:J").format.columnWidth=420;
+      await ctx.sync();
+    });
+    if(P && (P.nm||P.nc||P.nt)){ rfShow(P,true); $("rfUndo").disabled=false; S.rf=null; refresh(); }
+    else { $("rfInfo").textContent="옮길 칸이 없습니다."; }
+  }catch(e){ $("rfInfo").textContent="이월하지 못했습니다: "+(e.message||e)+" 일부만 바뀌었을 수 있으니 저장하지 말고 파일을 닫았다 다시 열어 주세요."; btn.disabled=false; }
+}
+async function rfUndo(){
+  if(!S.inExcel) return;
+  try{
+    var n=0, none=false;
+    await Excel.run(async function(ctx){
+      var lw=ctx.workbook.worksheets.getItemOrNullObject(RFLOG); lw.load("isNullObject"); await ctx.sync();
+      if(lw.isNullObject){ none=true; return; }
+      var ur=lw.getUsedRange(); ur.load("values,rowIndex,columnIndex"); await ctx.sync();
+      var v=ur.values, by={};
+      for(var i=4-ur.rowIndex;i<v.length;i++){ if(i<0) continue; var sh=String(v[i][0]), ad=String(v[i][1]); var m=/^([A-Z]+)(\d+)$/.exec(ad); if(!sh || !m) continue;
+        var c=0; for(var q=0;q<m[1].length;q++) c=c*26+(m[1].charCodeAt(q)-64);
+        (by[sh]=by[sh]||[]).push({r:+m[2]-1, c:c-1, v:rfTextV(v[i][3])}); n++; }
+      Object.keys(by).forEach(function(sh){ var ws=ctx.workbook.worksheets.getItem(sh); rfRuns(by[sh]).forEach(function(run){ ws.getRangeByIndexes(run.r, run.c, run.v.length, 1).values=run.v; }); });
+      lw.delete(); await ctx.sync();
+    });
+    $("rfInfo").hidden=false; $("rfList").innerHTML=""; $("rfUndo").disabled=true; $("rfGo").disabled=true;
+    $("rfInfo").textContent= none? "'"+RFLOG+"' 시트가 없어 되돌릴 수 없습니다." : fmt(n)+"칸을 이월 전 값으로 되돌리고 '"+RFLOG+"' 시트를 지웠습니다.";
+    if(!none) refresh();
+  }catch(e){ $("rfInfo").hidden=false; $("rfInfo").textContent="되돌리지 못했습니다: "+(e.message||e); }
+}
 function findBig(){
   if(S.amt==="dup"){ findDup(); return; }
   var t=parseFloat($("thr").value.replace(/[^\d.]/g,""))||0, c=(S.sel&&S.sel.cells)||[];
@@ -1334,6 +1654,9 @@ $("amtMode").addEventListener("click",function(e){ var b=e.target.closest("butto
 });
 $("smpGo").addEventListener("click",drawSample);
 $("musGo").addEventListener("click",makeMus);
+$("rfScan").addEventListener("click",rfScan); $("rfGo").addEventListener("click",rfGo); $("rfUndo").addEventListener("click",rfUndo);
+$("rfList").addEventListener("click",function(e){ var b=e.target.closest("button"); if(b) go(b.dataset.sh,b.dataset.ad); });
+["rfTxt","rfOne","rfEnd"].forEach(function(id){ $(id).addEventListener("change",function(){ $("rfGo").disabled=true; }); });
 $("rfScan").addEventListener("click",rfScan); $("rfGo").addEventListener("click",rfGo); $("rfUndo").addEventListener("click",rfUndo);
 $("rfList").addEventListener("click",function(e){ var b=e.target.closest("button"); if(b) go(b.dataset.sh,b.dataset.ad); });
 ["rfTxt","rfOne","rfEnd"].forEach(function(id){ $(id).addEventListener("change",function(){ $("rfGo").disabled=true; }); });
