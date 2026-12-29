@@ -1082,7 +1082,7 @@ async function rfGo(){
       await ctx.sync();
     });
     if(P && P.blocked){ $("rfInfo").textContent="이미 이월한 기록('"+RFLOG+"' 시트)이 있어 실행하지 않았습니다."; }
-    else if(P && (P.nm||P.nc||P.nt)){ rfShow(P,true); $("rfUndo").disabled=false; S.rf=null; refresh(); }
+    else if(P && (P.nm||P.nc||P.nt)){ rfShow(P,true); $("rfEnd").value=""; $("rfUndo").disabled=false; S.rf=null; refresh(); }
     else { $("rfInfo").textContent="옮길 칸이 없습니다."; }
   }catch(e){ $("rfInfo").textContent="이월하지 못했습니다: "+(e.message||e)+" 일부만 바뀌었을 수 있으니 저장하지 말고 파일을 닫았다 다시 열어 주세요."; btn.disabled=false; }
 }
@@ -1101,7 +1101,7 @@ async function rfUndo(){
       Object.keys(by).forEach(function(sh){ var ws=ctx.workbook.worksheets.getItem(sh); rfRuns(by[sh]).forEach(function(run){ ws.getRangeByIndexes(run.r, run.c, run.v.length, 1).values=run.v; }); });
       lw.delete(); await ctx.sync();
     });
-    $("rfInfo").hidden=false; $("rfList").innerHTML=""; $("rfUndo").disabled=true; $("rfGo").disabled=true;
+    $("rfInfo").hidden=false; $("rfList").innerHTML=""; $("rfUndo").disabled=true; $("rfGo").disabled=true; $("rfEnd").value="";
     $("rfInfo").textContent= none? "'"+RFLOG+"' 시트가 없어 되돌릴 수 없습니다." : fmt(n)+"칸을 이월 전 값으로 되돌리고 '"+RFLOG+"' 시트를 지웠습니다.";
     if(!none) refresh();
   }catch(e){ $("rfInfo").hidden=false; $("rfInfo").textContent="되돌리지 못했습니다: "+(e.message||e); }
@@ -1345,7 +1345,7 @@ $("musIRMM").addEventListener("change",function(){ $("musR").value=MUS_IRMM[this
 $("musPick").addEventListener("click",function(){ $("musFile").value=""; $("musFile").click(); });
 $("musFile").addEventListener("change",function(){ musLoadFile(this.files&&this.files[0]); });
 $("musCopy").addEventListener("click",function(){ if(!S.mus) return;
-  var t="MUS 선정 항목 "+S.mus.pick.length+"개 / 모집단 "+S.mus.src+" / 표본간격 "+S.mus.iv+" / Random start "+S.mus.st+"\nID\tDescription\tAmount\tNumber of Selections\n"+S.mus.pick.map(function(x){return x.id+"\t"+x.d+"\t"+x.v+"\t"+x.k;}).join("\n");
+  var t="MUS 선정 항목 "+S.mus.pick.length+"개 / 모집단 "+S.mus.src+" / 표본간격 "+(typeof S.mus.iv==="number"?fmt(Math.round(S.mus.iv)):S.mus.iv)+" / Random start "+(typeof S.mus.st==="number"?fmt(Math.round(S.mus.st)):S.mus.st)+"\nID\tDescription\tAmount\tNumber of Selections\n"+S.mus.pick.map(function(x){return x.id+"\t"+x.d+"\t"+x.v+"\t"+x.k;}).join("\n");
   copyText(t,$("musCopy"),"선정 항목 복사"); });
 musDraw();
 $("smpN").addEventListener("keydown",function(e){ if(e.key==="Enter") drawSample(); });
