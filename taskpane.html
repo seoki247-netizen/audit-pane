@@ -769,15 +769,24 @@ async function makeMus(){
   var btn=$("musGo"); btn.disabled=true; info.textContent="조서를 만드는 중입니다...";
   try{
     await Excel.run(async function(ctx){
-      var sel=ctx.workbook.getSelectedRange(); sel.load("rowIndex,columnIndex,rowCount,columnCount,values"); var ws=sel.worksheet; ws.load("name"); await ctx.sync();
-      if(sel.rowCount>100000){ info.textContent="행이 너무 많습니다(10만 행 초과). 범위를 줄여 주세요."; return; }
+      var stop=function(m){ info.innerHTML='<b style="color:var(--red)">조서를 만들지 않았습니다.</b> '+esc(m); };
+      var sel0=ctx.workbook.getSelectedRange(); sel0.load("address,cellCount"); var ws=sel0.worksheet; ws.load("name"); await ctx.sync();
+      if(sel0.cellCount===1){ stop("지금 한 칸("+sel0.address.split("!").pop()+")만 선택되어 있습니다. 원장의 금액 열을 첫 금액부터 마지막 금액까지 끌어서 선택한 뒤 다시 눌러 주세요."); return; }
+      /* 열 전체를 고른 경우 자료가 있는 데까지만 읽는다 */
+      var sel=sel0.getUsedRangeOrNullObject(true); sel.load("rowIndex,columnIndex,rowCount,columnCount,values"); await ctx.sync();
+      if(sel.isNullObject){ stop("선택한 범위("+sel0.address.split("!").pop()+")가 비어 있습니다. 원장의 금액 열을 선택해 주세요."); return; }
+      if(sel.rowCount>100000){ stop("행이 너무 많습니다(10만 행 초과). 범위를 줄여 주세요."); return; }
       /* 금액 열: 선택한 열 가운데 숫자가 가장 많은 열 */
       var best=-1,bc=0,i,j; for(j=0;j<sel.columnCount;j++){ var c=0; for(i=0;i<sel.rowCount;i++){ if(typeof sel.values[i][j]==="number") c++; } if(c>best){best=c;bc=j;} }
-      if(best<2){ info.textContent="원장에서 금액 열(제목 줄, 합계 줄 제외)을 선택한 뒤 눌러 주세요."; return; }
+      if(best<2){
+        var txt=0; for(i=0;i<sel.rowCount;i++) for(j=0;j<sel.columnCount;j++){ var tv=sel.values[i][j]; if(typeof tv==="string" && /^\s*\(?-?[\d,]+(\.\d+)?\)?\s*$/.test(tv) && /\d/.test(tv)) txt++; }
+        if(txt>=2) stop("선택한 범위("+sel0.address.split("!").pop()+")의 금액 "+fmt(txt)+"칸이 숫자가 아니라 글자로 들어 있습니다. '정리' 탭의 [글자를 숫자로] 단추로 숫자로 바꾼 뒤 다시 눌러 주세요.");
+        else stop("선택한 범위("+sel0.address.split("!").pop()+")에 금액이 없습니다. 원장의 금액 열을 제목 줄과 합계 줄을 빼고 선택한 뒤 다시 눌러 주세요.");
+        return; }
       var amtC=sel.columnIndex+bc, r0=sel.rowIndex, nr=sel.rowCount, col=colName(amtC);
       /* 표본대상: 0 보다 크고 PM 이하인 항목. PM 초과는 Key item, 음수는 따로 테스트 */
       var items=[],tot=0; for(i=0;i<nr;i++){ var v=sel.values[i][bc]; if(typeof v==="number" && v>0 && v<=pm){ items.push({i:i,row:r0+i+1,v:v}); tot+=v; } }
-      if(!items.length){ info.textContent="표본대상 항목이 없습니다(0 보다 크고 PM 이하인 금액이 없음)."; return; }
+      if(!items.length){ stop("표본대상 항목이 없습니다(0 보다 크고 PM "+fmt(pm)+" 이하인 금액이 없음)."); return; }
       /* 설명 열: 금액 열 왼쪽에서 앞쪽 두 열과 글자가 가장 긴 열 */
       var dcols=[];
       if(amtC>0){
