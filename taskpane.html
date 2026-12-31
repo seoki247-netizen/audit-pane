@@ -215,6 +215,13 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
 .stat i.busy{background:var(--amber)}
 .stat span:nth-child(2){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (prefers-reduced-motion:reduce){.view.on,.kp b.flash{animation:none}.rate .bar i,.nr .pb i,.gh svg{transition:none}.load i{animation:none;width:100%}}
+.mrow{display:flex;align-items:center;gap:8px;padding:6px 12px 0}.mrow label{flex:0 0 96px;font-size:12px;color:var(--sub)}
+#pop{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}#pop[hidden]{display:none}
+#popX{background:#fff;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.28);width:100%;max-width:320px;overflow:hidden}
+#popT{padding:12px 14px 4px;font-weight:600;font-size:13.5px}#popT.bad{color:var(--red)}#popT.ok{color:var(--green)}
+#popB{padding:4px 14px 12px;font-size:12.5px;line-height:1.65;max-height:60vh;overflow:auto;word-break:keep-all}
+#popOk{background:var(--green);color:#fff;border:0;border-radius:4px;height:30px;padding:0 18px;font:inherit;font-weight:600;cursor:pointer}
+#popF{padding:10px 14px;background:#f5f5f5;text-align:right}
 </style>
 </head>
 <body>
@@ -282,8 +289,13 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
       <div class="lab row"><span>MUS 조서 만들기</span><button class="copy" id="musCopy" hidden>선정 항목 복사</button></div>
       <div class="hint" style="padding-bottom:6px">원장에서 금액 열을 제목 줄과 합계 줄을 빼고 선택한 뒤 누릅니다. 법인 양식(OSP Sample Size Template, CMA Sample Worksheet) 시트 두 장이 원장 뒤에 그대로 들어가고 입력 칸만 채워집니다.</div>
       <div class="find"><input id="musPM" class="num" inputmode="numeric" placeholder="수행중요성(PM)" aria-label="수행중요성"><input id="musM" class="num" inputmode="numeric" placeholder="중요성(M), 선택" aria-label="중요성"></div>
-      <div class="find" style="padding-top:6px"><select id="musIRMM" aria-label="IRMM 수준" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"><option>Low</option><option selected>Moderate</option><option>Elevated</option><option>Significant</option><option>SSP</option></select><input id="musR" class="num" inputmode="decimal" value="2" placeholder="R-factor" aria-label="R-factor" title="OSP sampling R-factor"></div>
-      <div class="hint" style="padding:6px 12px 0">왼쪽은 IRMM 수준, 오른쪽은 R-factor 입니다.</div>
+      <div class="mrow"><label for="musIRMM">IRMM 수준</label><select id="musIRMM" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"><option>Low</option><option selected>Moderate</option><option>Elevated</option><option>Significant</option><option>SSP</option></select></div>
+      <div class="mrow"><label for="musTOC">TOC 확신</label><select id="musTOC" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"><option value="0">없음</option><option value="1.0">1.0</option><option value="1.5">1.5</option><option value="2.0">2.0</option></select></div>
+      <div class="mrow"><label for="musSAP">SAP 확신</label><select id="musSAP" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"><option value="0">없음</option><option value="0.5">0.5</option><option value="1.0">1.0</option><option value="1.5">1.5</option><option value="2.0">2.0</option></select></div>
+      <div class="mrow"><label for="musOSP">다른 OSP 확신</label><select id="musOSP" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"><option value="0">없음</option><option value="0.5">0.5</option><option value="1.0">1.0</option><option value="1.5">1.5</option><option value="2.0">2.0</option><option value="2.5">2.5</option></select></div>
+      <div class="mrow"><label for="musDAT">DAT 확신</label><select id="musDAT" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"><option value="0">없음</option><option value="0.5">0.5</option><option value="1.0">1.0</option><option value="1.5">1.5</option><option value="2.0">2.0</option><option value="2.5">2.5</option></select></div>
+      <div class="mrow"><label for="musR">R-factor</label><select id="musR" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"></select></div>
+      <div class="hint" id="musRInfo" style="padding:6px 12px 0"></div>
       <div class="act" style="padding-top:8px"><button class="pri" id="musGo">MUS 조서 만들기</button><button class="sec" id="musPick">양식 등록</button><input type="file" id="musFile" accept=".xlsx,.xlsm" hidden></div>
       <div class="hint" id="musTplInfo" style="padding-top:0"></div>
       <div class="hint" id="musInfo" hidden></div>
@@ -321,6 +333,7 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
     <div id="cList"></div>
   </section>
 </main>
+<div id="pop" hidden role="dialog" aria-modal="true" aria-labelledby="popT"><div id="popX"><div id="popT"></div><div id="popB"></div><div id="popF"><button class="pri" id="popOk">확인</button></div></div></div>
 <div class="stat"><i id="led"></i><span id="msg">준비</span><span class="num" id="stamp"></span></div>
 
 <script>
@@ -757,19 +770,36 @@ function musLoadFile(f){
   rd.readAsDataURL(f);
 }
 var MUS_IRMM={"Low":1,"Moderate":2,"Elevated":2.5,"Significant":3,"SSP":0.5};
+/* 패널 안 알림 창 (Office 패널에서는 alert 를 쓸 수 없다) */
+function popup(kind,title,html){ $("popT").className=kind||""; $("popT").textContent=title; $("popB").innerHTML=html; $("pop").hidden=false; try{ $("popOk").focus(); }catch(e){} }
+/* R-factor: 법인 양식 Drop-down 시트와 같은 계산. IRMM - (TOC + SAP + 다른 OSP + DAT), 음수면 0.
+   IRMM 1 에 TOC 가 있거나 IRMM 2 에 TOC 2.0 이면 양식이 0.1 ~ 0.5 가운데 고르게 한다. */
+function musAss(id){ return parseFloat($(id).value)||0; }
+function musLabel(id){ var v=$(id).value; return v==="0"? "None" : "Yes ("+v+")"; }
+function musRDraw(){
+  var ir=MUS_IRMM[$("musIRMM").value], toc=musAss("musTOC"), sum=toc+musAss("musSAP")+musAss("musOSP")+musAss("musDAT");
+  var special=(ir===1 && toc>=1) || (ir===2 && toc===2), sel=$("musR"), keep=sel.value, opts, msg;
+  if(special){ opts=["0.1","0.2","0.3","0.4","0.5","0"]; msg="IRMM "+ir+" 에 TOC 확신 "+toc+" 인 경우라, 양식이 R-factor 를 0.1 ~ 0.5 가운데 고르게 합니다."; }
+  else { var r=Math.max(0,Math.round((ir-sum)*100)/100); opts=[String(r)]; if(r!==0) opts.push("0");
+    msg="R-factor "+r+" = IRMM "+ir+" - 다른 절차 확신 "+sum+(ir-sum<0? " (음수라 0)":"")+". 양식의 계산과 같습니다."; }
+  sel.innerHTML=opts.map(function(o){ return "<option>"+o+"</option>"; }).join("");
+  if(special && opts.indexOf(keep)>=0) sel.value=keep;
+  $("musRInfo").textContent=msg;
+}
 function musNum(id){ return parseFloat($(id).value.replace(/[^\d.]/g,""))||0; }
 function musStart(tot,r,pm){ var n=Math.ceil(tot*r/pm-1e-9); if(!(n>0)) return 0; var iv=tot/n; return Math.floor(Math.random()*iv); }
 async function makeMus(){
   var info=$("musInfo"); info.hidden=false; $("musCopy").hidden=true; S.mus=null;
-  if(!S.inExcel){ info.textContent="엑셀 안에서 열었을 때 쓸 수 있습니다."; return; }
-  var tpl=musTpl(); if(!tpl){ info.textContent="법인 양식 파일을 먼저 등록해 주세요."; return; }
+  var stop0=function(m){ info.innerHTML='<b style="color:var(--red)">조서를 만들지 않았습니다.</b> '+esc(m); popup("bad","조서를 만들지 않았습니다",esc(m)); };
+  if(!S.inExcel){ stop0("엑셀 안에서 열었을 때 쓸 수 있습니다."); return; }
+  var tpl=musTpl(); if(!tpl){ stop0("법인 양식 파일을 먼저 등록해 주세요."); return; }
   var pm=musNum("musPM"), mm=musNum("musM"), irmm=$("musIRMM").value, rf=parseFloat($("musR").value);
-  if(!pm){ info.textContent="수행중요성(PM)을 넣어 주세요."; return; }
-  if(!(rf>=0)){ info.textContent="R-factor 를 넣어 주세요."; return; }
+  if(!pm){ stop0("수행중요성(PM)을 넣어 주세요."); return; }
+  if(!(rf>=0)){ stop0("R-factor 를 골라 주세요."); return; }
   var btn=$("musGo"); btn.disabled=true; info.textContent="조서를 만드는 중입니다...";
   try{
     await Excel.run(async function(ctx){
-      var stop=function(m){ info.innerHTML='<b style="color:var(--red)">조서를 만들지 않았습니다.</b> '+esc(m); };
+      var stop=function(m){ info.innerHTML='<b style="color:var(--red)">조서를 만들지 않았습니다.</b> '+esc(m); popup("bad","조서를 만들지 않았습니다",esc(m)); };
       var sel0=ctx.workbook.getSelectedRange(); sel0.load("address,cellCount"); var ws=sel0.worksheet; ws.load("name"); await ctx.sync();
       if(sel0.cellCount===1){ stop("지금 한 칸("+sel0.address.split("!").pop()+")만 선택되어 있습니다. 원장의 금액 열을 첫 금액부터 마지막 금액까지 끌어서 선택한 뒤 다시 눌러 주세요."); return; }
       /* 열 전체를 고른 경우 자료가 있는 데까지만 읽는다 */
@@ -805,12 +835,12 @@ async function makeMus(){
       var made=ids.value.map(function(id){ var s=ctx.workbook.worksheets.getItem(id); s.load("name"); return s; }); await ctx.sync();
       var probes=made.map(function(s){ var a=s.getRange("A1:A8"); a.load("values"); return a; }); await ctx.sync();
       var cs=null,cma=null,dd=null; made.forEach(function(s,k){ var t=probes[k].values.map(function(r){return String(r[0]);}); if(t[7].indexOf("OSP SAMPLE SIZE TEMPLATE")===0) cs=s; else if(t[0].indexOf("CMA Sample Worksheet")===0) cma=s; else if(/^Drop-down/.test(s.name)) dd=s; });
-      async function undo(msg){ made.forEach(function(s){ s.delete(); }); await ctx.sync(); info.textContent=msg; }
+      async function undo(msg){ made.forEach(function(s){ s.delete(); }); await ctx.sync(); stop(msg); }
       if(!cs||!cma){ await undo("등록한 파일에서 법인 양식 시트(OSP Sample Size Template, CMA Sample Worksheet)를 찾지 못했습니다. 양식 파일을 다시 등록해 주세요."); return; }
       /* 양식 위치 확인: 칸 위치가 다르면 아무것도 쓰지 않는다 */
       var lab=cs.getRange("A20:A64"); lab.load("values"); var ver=cs.getRange("C6"); ver.load("values"); var h6=cma.getRange("A6:H7"); h6.load("values"); var ua=cma.getUsedRange(); ua.load("rowCount"); await ctx.sync();
       var L=function(r){ return String(lab.values[r-20][0]).trim(); };
-      var okForm = L(20).indexOf("Account balance")===0 && L(21).indexOf("Value of key items")===0 && L(22).indexOf("Absolute value of items with a negative")===0 && L(26).indexOf("Sampled balance")===0 && L(28).indexOf("Materiality")===0 && L(29).indexOf("Tolerable misstatement")===0 && L(34).indexOf("IRMM level")===0 && L(48).indexOf("OSP sampling R-factor")===0 && L(62).indexOf("Method of Sample Selection")===0
+      var okForm = L(20).indexOf("Account balance")===0 && L(21).indexOf("Value of key items")===0 && L(22).indexOf("Absolute value of items with a negative")===0 && L(26).indexOf("Sampled balance")===0 && L(28).indexOf("Materiality")===0 && L(29).indexOf("Tolerable misstatement")===0 && L(34).indexOf("IRMM level")===0 && L(36).indexOf("Assurance from TOCs")===0 && L(38).indexOf("Assurance from SAPs")===0 && L(39).indexOf("Assurance from other OSPs")===0 && L(42).indexOf("Assurance from DATs")===0 && L(48).indexOf("OSP sampling R-factor")===0 && L(62).indexOf("Method of Sample Selection")===0
         && String(h6.values[0][0]).trim()==="Item #" && String(h6.values[0][3]).trim()==="Amount" && String(h6.values[0][5]).trim()==="Number of Selections";
       if(!okForm){ await undo("양식의 칸 위치가 예상과 다릅니다(판: "+String(ver.values[0][0])+"). 양식을 건드리지 않고 중단했습니다."); return; }
       var colA=cma.getRange("A8:A"+Math.max(ua.rowCount+20,60)); colA.load("values"); await ctx.sync();
@@ -832,7 +862,9 @@ async function makeMus(){
       cs.getRange("B20:C22").formulas=[["=SUM("+q+")","=COUNT("+q+")"],['=SUMIF('+q+',">"&B29)','=COUNTIF('+q+',">"&B29)'],['=-SUMIF('+q+',"<0")','=COUNTIF('+q+',"<0")']];
       cs.getRange("B23:C23").values=[[0,0]];
       cs.getRange("B28").values=[[mm||""]]; cs.getRange("B29").values=[[pm]];
-      cs.getRange("B34").values=[[irmm]]; cs.getRange("C48").values=[[rf]];
+      cs.getRange("B34").values=[[irmm]];
+      cs.getRange("B36").values=[[musLabel("musTOC")]]; cs.getRange("B38").values=[[musLabel("musSAP")]]; cs.getRange("B40").values=[[musLabel("musOSP")]]; cs.getRange("B42").values=[[musLabel("musDAT")]];
+      cs.getRange("C48").values=[[rf]];
       cs.getRange("B54").values=[["Yes (no multiplier needed)"]]; cs.getRange("B62").values=[["Monetary Unit"]];
       for(i=0;i<n;i+=5000){ var part=items.slice(i,i+5000).map(function(it){ return [col+it.row, it.d, it.v]; }); cma.getRangeByIndexes(7+i,1,part.length,3).values=part; await ctx.sync(); }
       cma.getRange("B5").values=[[musStart(tot,rf,pm)]];
@@ -851,10 +883,11 @@ async function makeMus(){
       if(typeof o6.values[0][0]!=="number" || Math.abs(o6.values[0][0])>1) warn.push("CMA Reconciliation 의 Difference 가 "+num(o6.values[0][0])+" 입니다.");
       S.mus={sh:made.map(function(s){return s.name;}), src:ws.name+"!"+col+(r0+1)+":"+col+(r0+nr), pick:pick, iv:o3.values[0][0], st:o3.values[1][0]};
       info.innerHTML="<b>"+esc(cs.name)+", "+esc(cma.name)+"</b> 시트를 법인 양식 그대로 넣고 입력 칸만 채웠습니다.<br>모집단 "+num(o7.values[0][0])+" ("+num(o7.values[0][1])+"건), Key item "+num(o7.values[1][1])+"건, 음수 "+num(o7.values[2][1])+"건, Sampled balance "+num(o2.values[0][0])+"<br>표본크기 "+num(o1.values[0][0])+"건, 표본간격 "+num(o3.values[0][0])+", Random start "+num(o3.values[1][0])+", 선정 항목 "+fmt(pick.length)+"개"
-        +(warn.length? "<br><b>확인 필요</b>: "+warn.map(esc).join(" ") : "")+"<br>TOC, SAP 등 다른 절차 확신과 R-factor 는 양식 시트에서 바꾸면 다시 계산됩니다.";
+        +(warn.length? "<br><b>확인 필요</b>: "+warn.map(esc).join(" ") : "")+"<br>IRMM "+esc(irmm)+", TOC "+esc(musLabel("musTOC"))+", SAP "+esc(musLabel("musSAP"))+", 다른 OSP "+esc(musLabel("musOSP"))+", DAT "+esc(musLabel("musDAT"))+", R-factor "+rf+" 을 넣었습니다. 양식 시트에서 바꾸면 다시 계산됩니다.";
+      popup(warn.length? "bad":"ok", warn.length? "조서를 만들었습니다 (확인 필요 "+warn.length+"건)" : "조서를 만들었습니다", info.innerHTML);
       $("musCopy").hidden=!pick.length;
     });
-  }catch(e){ info.textContent="조서를 만들지 못했습니다: "+(e.message||e); }
+  }catch(e){ var em="조서를 만들지 못했습니다: "+(e.message||e); info.textContent=em; popup("bad","오류가 났습니다",esc(em)+"<br>넣다 만 양식 시트가 남아 있으면 지운 뒤 다시 눌러 주세요."); }
   btn.disabled=false;
 }
 function copyText(t,b,back){
@@ -1350,7 +1383,10 @@ $("rfScan").addEventListener("click",rfScan); $("rfGo").addEventListener("click"
 $("rfList").addEventListener("click",function(e){ var b=e.target.closest("button"); if(b) go(b.dataset.sh,b.dataset.ad); });
 ["rfTxt","rfOne","rfEnd","rfNum"].forEach(function(id){ $(id).addEventListener("change",function(){ $("rfGo").disabled=true; }); });
 ["musPM","musM"].forEach(function(id){ $(id).addEventListener("input",function(){ var v=this.value.replace(/[^\d]/g,""); this.value=v? Number(v).toLocaleString("en-US") : ""; }); });
-$("musIRMM").addEventListener("change",function(){ $("musR").value=MUS_IRMM[this.value]; });
+["musIRMM","musTOC","musSAP","musOSP","musDAT"].forEach(function(id){ $(id).addEventListener("change",musRDraw); });
+musRDraw();
+$("popOk").addEventListener("click",function(){ $("pop").hidden=true; });
+document.addEventListener("keydown",function(e){ if(!$("pop").hidden && (e.key==="Escape"||e.key==="Enter")){ e.preventDefault(); $("pop").hidden=true; } });
 $("musPick").addEventListener("click",function(){ $("musFile").value=""; $("musFile").click(); });
 $("musFile").addEventListener("change",function(){ musLoadFile(this.files&&this.files[0]); });
 $("musCopy").addEventListener("click",function(){ if(!S.mus) return;
