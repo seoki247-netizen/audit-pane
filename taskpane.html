@@ -778,12 +778,12 @@ function musAss(id){ return parseFloat($(id).value)||0; }
 function musLabel(id){ var v=$(id).value; return v==="0"? "None" : "Yes ("+v+")"; }
 function musRDraw(){
   var ir=MUS_IRMM[$("musIRMM").value], toc=musAss("musTOC"), sum=toc+musAss("musSAP")+musAss("musOSP")+musAss("musDAT");
-  var special=(ir===1 && toc>=1) || (ir===2 && toc===2), sel=$("musR"), keep=sel.value, opts, msg;
-  if(special){ opts=["0.1","0.2","0.3","0.4","0.5","0"]; msg="IRMM "+ir+" 에 TOC 확신 "+toc+" 인 경우라, 양식이 R-factor 를 0.1 ~ 0.5 가운데 고르게 합니다."; }
+  var special=(ir===1 && toc>=1) || (ir===2 && toc===2), sel=$("musR"), keep=(sel.options.length && sel.options[0].value==="")? sel.value : "", opts, msg;
+  if(special){ opts=["","0.1","0.2","0.3","0.4","0.5","0"]; msg="IRMM "+ir+" 에 TOC 확신 "+toc+" 인 경우라, 양식이 R-factor 를 0.1 ~ 0.5 가운데 판단으로 고르게 합니다. 직접 골라 주세요. 고른 근거는 양식의 Comments 칸에 적어야 합니다."; }
   else { var r=Math.max(0,Math.round((ir-sum)*100)/100); opts=[String(r)]; if(r!==0) opts.push("0");
     msg="R-factor "+r+" = IRMM "+ir+" - 다른 절차 확신 "+sum+(ir-sum<0? " (음수라 0)":"")+". 양식의 계산과 같습니다."; }
-  sel.innerHTML=opts.map(function(o){ return "<option>"+o+"</option>"; }).join("");
-  if(special && opts.indexOf(keep)>=0) sel.value=keep;
+  sel.innerHTML=opts.map(function(o){ return o===""? '<option value="">고르세요</option>' : "<option>"+o+"</option>"; }).join("");
+  if(special && keep && opts.indexOf(keep)>=0) sel.value=keep;
   $("musRInfo").textContent=msg;
 }
 function musNum(id){ return parseFloat($(id).value.replace(/[^\d.]/g,""))||0; }
@@ -795,7 +795,8 @@ async function makeMus(){
   var tpl=musTpl(); if(!tpl){ stop0("법인 양식 파일을 먼저 등록해 주세요."); return; }
   var pm=musNum("musPM"), mm=musNum("musM"), irmm=$("musIRMM").value, rf=parseFloat($("musR").value);
   if(!pm){ stop0("수행중요성(PM)을 넣어 주세요."); return; }
-  if(!(rf>=0)){ stop0("R-factor 를 골라 주세요."); return; }
+  if(!(rf>=0)){ stop0("R-factor 를 골라 주세요. IRMM 과 TOC 확신 조합상 양식이 0.1 ~ 0.5 가운데 판단으로 고르게 하는 경우입니다."); return; }
+  var spc=$("musR").options.length>2;
   var btn=$("musGo"); btn.disabled=true; info.textContent="조서를 만드는 중입니다...";
   try{
     await Excel.run(async function(ctx){
@@ -916,6 +917,7 @@ async function makeMus(){
       info.innerHTML="<b>"+esc(cs.name)+", "+esc(cma.name)+"</b> 시트를 법인 양식 그대로 넣고 입력 칸만 채웠습니다.<br>모집단 "+num(o7.values[0][0])+" ("+num(o7.values[0][1])+"건), Key item "+num(o7.values[1][1])+"건, 음수 "+num(o7.values[2][1])+"건, Sampled balance "+num(o2.values[0][0])+"<br>표본크기 "+num(o1.values[0][0])+"건, 표본간격 "+num(o3.values[0][0])+", Random start "+num(o3.values[1][0])+", 선정 항목 "+fmt(pick.length)+"개"
         +(warn.length? "<br><b>확인 필요</b>: "+warn.map(esc).join(" ") : "")+(markCol? "<br>원장 "+markCol+"열에 구분(Key item, 음수, 표본)을 표시했습니다." : "")+(listName? "<br>Key item "+keys.length+"건, 음수 "+negs.length+"건은 <b>"+esc(listName)+"</b> 시트에 모았습니다." : "")
         +"<br>IRMM "+esc(irmm)+", TOC "+esc(musLabel("musTOC"))+", SAP "+esc(musLabel("musSAP"))+", 다른 OSP "+esc(musLabel("musOSP"))+", DAT "+esc(musLabel("musDAT"))+", R-factor "+rf+" 을 넣었습니다. 양식 시트에서 바꾸면 다시 계산됩니다.";
+      info.innerHTML+="<br><b>직접 작성할 칸</b>: "+esc(cs.name)+" 시트 10행(이 표본 방법이 적절한 이유와 추출 방법)"+(spc||musLabel("musTOC")!=="None"||musLabel("musSAP")!=="None"||musLabel("musOSP")!=="None"||musLabel("musDAT")!=="None"? ", 44행 Comments(수행한 다른 절차"+(spc? "와 R-factor "+rf+" 을 고른 근거":"")+")" : "")+". 음수 항목과 Key item 은 따로 테스트해야 합니다.";
       popup(warn.length? "bad":"ok", warn.length? "조서를 만들었습니다 (확인 필요 "+warn.length+"건)" : "조서를 만들었습니다", info.innerHTML);
       $("musCopy").hidden=!pick.length;
     });
