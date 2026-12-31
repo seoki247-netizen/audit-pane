@@ -816,6 +816,7 @@ async function makeMus(){
       var amtC=sel.columnIndex+bc, r0=sel.rowIndex, nr=sel.rowCount, col=colName(amtC);
       /* 표본대상: 0 보다 크고 PM 이하인 항목. PM 초과는 Key item, 음수는 따로 테스트 */
       var items=[],tot=0; for(i=0;i<nr;i++){ var v=sel.values[i][bc]; if(typeof v==="number" && v>0 && v<=pm){ items.push({i:i,row:r0+i+1,v:v}); tot+=v; } }
+      var keys=[],negs=[]; for(i=0;i<nr;i++){ var kv=sel.values[i][bc]; if(typeof kv!=="number") continue; if(kv>pm) keys.push({i:i,row:r0+i+1,v:kv}); else if(kv<0) negs.push({i:i,row:r0+i+1,v:kv}); }
       if(!items.length){ stop("표본대상 항목이 없습니다(0 보다 크고 PM "+fmt(pm)+" 이하인 금액이 없음)."); return; }
       /* 설명 열: 금액 열 왼쪽에서 앞쪽 두 열과 글자가 가장 긴 열 */
       var dcols=[];
@@ -827,6 +828,7 @@ async function makeMus(){
         pk.sort(function(a,b){return a.j-b.j;}).forEach(function(x){ var rg=ws.getRangeByIndexes(r0,amtC-lc+x.j,nr,1); rg.load("text"); dcols.push(rg); });
         await ctx.sync();
       }
+      keys.concat(negs).forEach(function(it){ it.d=dcols.map(function(rg){ return String(rg.text[it.i][0]).trim(); }).filter(function(x){return x;}).join(" / "); });
       items.forEach(function(it){ it.d=dcols.map(function(rg){ return String(rg.text[it.i][0]).trim(); }).filter(function(x){return x;}).join(" / "); });
       items.sort(function(a,b){ return b.v-a.v || a.row-b.row; });
       var n=items.length;
@@ -877,13 +879,43 @@ async function makeMus(){
         cma.getRange("D3").formulas=[["=D"+eoi]]; await ctx.sync(); [o3,o4,o5,o6].forEach(function(x){ x.load("values"); }); await ctx.sync(); fixed=true; }
       var pick=[]; o5.values.forEach(function(r,k){ if(typeof r[0]==="number" && r[0]>0) pick.push({id:col+items[k].row,d:items[k].d,v:items[k].v,k:r[0]}); });
       var num=function(x){ return typeof x==="number"? fmt(Math.round(x)) : String(x); };
-      var warn=[]; if(fixed) warn.push("이 파일에 Total_Amount 이름이 이미 있어, CMA 시트 Total Population 칸(D3)의 수식을 같은 시트의 합계 칸(=D"+eoi+")으로 바꿨습니다.");
+      /* 원장 옆 빈 열에 구분 표시: Key item, 음수, 표본(선정 횟수). 이미 만든 'MUS 구분' 열이 있으면 그 열을 다시 쓴다 */
+      var markCol="", listName="", extraErr="";
+      try{
+        var ur=ws.getUsedRange(); ur.load("rowIndex,columnIndex,columnCount"); await ctx.sync();
+        var lastC=ur.columnIndex+ur.columnCount-1, hr=Math.max(r0-1,0), mc=lastC+1;
+        if(r0>0){ var hc=ws.getRangeByIndexes(hr,lastC,1,1); hc.load("values"); await ctx.sync(); if(String(hc.values[0][0]).trim()==="MUS 구분") mc=lastC; }
+        var lab={}; keys.forEach(function(k){ lab[k.i]="Key item"; }); negs.forEach(function(k){ lab[k.i]="음수"; });
+        o5.values.forEach(function(r,k){ if(typeof r[0]==="number" && r[0]>0) lab[items[k].i]= r[0]>1? "표본 ("+r[0]+"회)" : "표본"; });
+        for(i=0;i<nr;i+=20000){ var seg=[]; for(j=i;j<Math.min(nr,i+20000);j++) seg.push([lab[j]||""]); ws.getRangeByIndexes(r0+i,mc,seg.length,1).values=seg; await ctx.sync(); }
+        if(r0>0){ var hcell=ws.getRangeByIndexes(hr,mc,1,1); hcell.values=[["MUS 구분"]]; hcell.format.font.bold=true; }
+        await ctx.sync(); markCol=colName(mc);
+      }catch(eM){ extraErr+=" 원장 옆 구분 표시를 넣지 못했습니다("+(eM.message||eM)+")."; }
+      /* 전수 테스트 대상 목록 시트: Key item 과 음수 항목 */
+      try{
+        if(keys.length||negs.length){
+          var shs=ctx.workbook.worksheets; shs.load("items/name"); await ctx.sync();
+          var used={}; shs.items.forEach(function(x){ used[x.name]=1; }); var base="MUS_전수항목", nmL=base, kx=2; while(used[nmL]){ nmL=base+"_"+kx; kx++; }
+          var ls=shs.add(nmL); var rowsL=[["MUS 전수 테스트 대상 (표본에서 뺀 항목)","","",""],["원장: "+ws.name+"!"+col+(r0+1)+":"+col+(r0+nr)+", PM "+fmt(pm),"","",""],["구분","원장 칸","내용","금액"]];
+          keys.sort(function(a,b){return b.v-a.v;}).forEach(function(k){ rowsL.push(["Key item (PM 초과)",col+k.row,k.d,k.v]); });
+          rowsL.push(["Key item 합계 ("+keys.length+"건)","","",keys.reduce(function(a,k){return a+k.v;},0)]);
+          negs.sort(function(a,b){return a.v-b.v;}).forEach(function(k){ rowsL.push(["음수",col+k.row,k.d,k.v]); });
+          rowsL.push(["음수 합계 ("+negs.length+"건)","","",negs.reduce(function(a,k){return a+k.v;},0)]);
+          for(i=0;i<rowsL.length;i+=5000){ var pr=rowsL.slice(i,i+5000); ls.getRangeByIndexes(i,0,pr.length,4).values=pr; await ctx.sync(); }
+          ls.getRange("A1").format.font.bold=true; ls.getRange("A3:D3").format.font.bold=true; ls.getRange("A3:D3").format.fill.color="#D9D9D9";
+          ls.getRangeByIndexes(3,3,rowsL.length-3,1).numberFormat=[["#,##0;[Red]-#,##0"]];
+          ls.getRange("A:A").format.columnWidth=130; ls.getRange("B:B").format.columnWidth=60; ls.getRange("C:C").format.columnWidth=320; ls.getRange("D:D").format.columnWidth=110;
+          await ctx.sync(); listName=nmL; cs.activate(); await ctx.sync();
+        }
+      }catch(eL){ extraErr+=" 전수 테스트 대상 목록 시트를 만들지 못했습니다("+(eL.message||eL)+")."; }
+      var warn=[]; if(extraErr) warn.push(extraErr.trim()); if(fixed) warn.push("이 파일에 Total_Amount 이름이 이미 있어, CMA 시트 Total Population 칸(D3)의 수식을 같은 시트의 합계 칸(=D"+eoi+")으로 바꿨습니다.");
       if(typeof o4.values[0][0]!=="number" || Math.abs(o4.values[0][0]-tot)>0.5) warn.push("CMA 시트의 Total Population("+num(o4.values[0][0])+")이 넣은 금액 합계("+fmt(tot)+")와 다릅니다.");
       if(typeof o2.values[0][0]==="number" && Math.abs(o2.values[0][0]-tot)>0.5) warn.push("Sampled balance("+num(o2.values[0][0])+")와 CMA 모집단("+fmt(tot)+")이 다릅니다. 선택 범위에 0 이나 합계 줄이 섞였는지 확인해 주세요.");
       if(typeof o6.values[0][0]!=="number" || Math.abs(o6.values[0][0])>1) warn.push("CMA Reconciliation 의 Difference 가 "+num(o6.values[0][0])+" 입니다.");
       S.mus={sh:made.map(function(s){return s.name;}), src:ws.name+"!"+col+(r0+1)+":"+col+(r0+nr), pick:pick, iv:o3.values[0][0], st:o3.values[1][0]};
       info.innerHTML="<b>"+esc(cs.name)+", "+esc(cma.name)+"</b> 시트를 법인 양식 그대로 넣고 입력 칸만 채웠습니다.<br>모집단 "+num(o7.values[0][0])+" ("+num(o7.values[0][1])+"건), Key item "+num(o7.values[1][1])+"건, 음수 "+num(o7.values[2][1])+"건, Sampled balance "+num(o2.values[0][0])+"<br>표본크기 "+num(o1.values[0][0])+"건, 표본간격 "+num(o3.values[0][0])+", Random start "+num(o3.values[1][0])+", 선정 항목 "+fmt(pick.length)+"개"
-        +(warn.length? "<br><b>확인 필요</b>: "+warn.map(esc).join(" ") : "")+"<br>IRMM "+esc(irmm)+", TOC "+esc(musLabel("musTOC"))+", SAP "+esc(musLabel("musSAP"))+", 다른 OSP "+esc(musLabel("musOSP"))+", DAT "+esc(musLabel("musDAT"))+", R-factor "+rf+" 을 넣었습니다. 양식 시트에서 바꾸면 다시 계산됩니다.";
+        +(warn.length? "<br><b>확인 필요</b>: "+warn.map(esc).join(" ") : "")+(markCol? "<br>원장 "+markCol+"열에 구분(Key item, 음수, 표본)을 표시했습니다." : "")+(listName? "<br>Key item "+keys.length+"건, 음수 "+negs.length+"건은 <b>"+esc(listName)+"</b> 시트에 모았습니다." : "")
+        +"<br>IRMM "+esc(irmm)+", TOC "+esc(musLabel("musTOC"))+", SAP "+esc(musLabel("musSAP"))+", 다른 OSP "+esc(musLabel("musOSP"))+", DAT "+esc(musLabel("musDAT"))+", R-factor "+rf+" 을 넣었습니다. 양식 시트에서 바꾸면 다시 계산됩니다.";
       popup(warn.length? "bad":"ok", warn.length? "조서를 만들었습니다 (확인 필요 "+warn.length+"건)" : "조서를 만들었습니다", info.innerHTML);
       $("musCopy").hidden=!pick.length;
     });
