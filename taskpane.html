@@ -289,6 +289,7 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
       <div class="lab row"><span>MUS 조서 만들기</span><button class="copy" id="musCopy" hidden>선정 항목 복사</button></div>
       <div class="hint" style="padding-bottom:6px">원장에서 금액 열을 제목 줄과 합계 줄을 빼고 선택한 뒤 누릅니다. 법인 양식(OSP Sample Size Template, CMA Sample Worksheet) 시트 두 장이 원장 뒤에 그대로 들어가고 입력 칸만 채워집니다.</div>
       <div class="find"><input id="musPM" class="num" inputmode="numeric" placeholder="수행중요성(PM)" aria-label="수행중요성"><input id="musM" class="num" inputmode="numeric" placeholder="중요성(M), 선택" aria-label="중요성"></div>
+      <div class="find" style="padding-top:6px"><input id="musKey" class="num" inputmode="numeric" placeholder="Key item 기준 금액 (비우면 PM 초과)" aria-label="Key item 기준 금액" title="이 금액을 넘는 항목을 Key item 으로 봅니다. 비우면 PM 초과입니다."></div>
       <div class="mrow"><label for="musIRMM">IRMM 수준</label><select id="musIRMM" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"><option>Low</option><option selected>Moderate</option><option>Elevated</option><option>Significant</option><option>SSP</option></select></div>
       <div class="mrow"><label for="musTOC">TOC 확신</label><select id="musTOC" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"><option value="0">없음</option><option value="1.0">1.0</option><option value="1.5">1.5</option><option value="2.0">2.0</option></select></div>
       <div class="mrow"><label for="musSAP">SAP 확신</label><select id="musSAP" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"><option value="0">없음</option><option value="0.5">0.5</option><option value="1.0">1.0</option><option value="1.5">1.5</option><option value="2.0">2.0</option></select></div>
@@ -795,6 +796,8 @@ async function makeMus(){
   var tpl=musTpl(); if(!tpl){ stop0("법인 양식 파일을 먼저 등록해 주세요."); return; }
   var pm=musNum("musPM"), mm=musNum("musM"), irmm=$("musIRMM").value, rf=parseFloat($("musR").value);
   if(!pm){ stop0("수행중요성(PM)을 넣어 주세요."); return; }
+  var kt=musNum("musKey")||pm;
+  if(kt>pm){ stop0("Key item 기준 금액("+fmt(kt)+")이 PM("+fmt(pm)+")보다 큽니다. 법인 지침은 PM 초과 또는 PM 보다 낮은 기준을 쓰게 하니, PM 이하로 넣거나 비워 주세요."); return; }
   if(!(rf>=0)){ stop0("R-factor 를 골라 주세요. IRMM 과 TOC 확신 조합상 양식이 0.1 ~ 0.5 가운데 판단으로 고르게 하는 경우입니다."); return; }
   var spc=$("musR").options.length>2;
   var btn=$("musGo"); btn.disabled=true; info.textContent="조서를 만드는 중입니다...";
@@ -816,9 +819,9 @@ async function makeMus(){
         return; }
       var amtC=sel.columnIndex+bc, r0=sel.rowIndex, nr=sel.rowCount, col=colName(amtC);
       /* 표본대상: 0 보다 크고 PM 이하인 항목. PM 초과는 Key item, 음수는 따로 테스트 */
-      var items=[],tot=0; for(i=0;i<nr;i++){ var v=sel.values[i][bc]; if(typeof v==="number" && v>0 && v<=pm){ items.push({i:i,row:r0+i+1,v:v}); tot+=v; } }
-      var keys=[],negs=[]; for(i=0;i<nr;i++){ var kv=sel.values[i][bc]; if(typeof kv!=="number") continue; if(kv>pm) keys.push({i:i,row:r0+i+1,v:kv}); else if(kv<0) negs.push({i:i,row:r0+i+1,v:kv}); }
-      if(!items.length){ stop("표본대상 항목이 없습니다(0 보다 크고 PM "+fmt(pm)+" 이하인 금액이 없음)."); return; }
+      var items=[],tot=0; for(i=0;i<nr;i++){ var v=sel.values[i][bc]; if(typeof v==="number" && v>0 && v<=kt){ items.push({i:i,row:r0+i+1,v:v}); tot+=v; } }
+      var keys=[],negs=[]; for(i=0;i<nr;i++){ var kv=sel.values[i][bc]; if(typeof kv!=="number") continue; if(kv>kt) keys.push({i:i,row:r0+i+1,v:kv}); else if(kv<0) negs.push({i:i,row:r0+i+1,v:kv}); }
+      if(!items.length){ stop("표본대상 항목이 없습니다(0 보다 크고 Key item 기준 "+fmt(kt)+" 이하인 금액이 없음)."); return; }
       /* 설명 열: 금액 열 왼쪽에서 앞쪽 두 열과 글자가 가장 긴 열 */
       var dcols=[];
       if(amtC>0){
@@ -862,7 +865,7 @@ async function makeMus(){
       if(dd){ try{ cs.names.add("OSPrFactor", dd.getRange("A1:A6")); await ctx.sync(); cs.getRange("C48").dataValidation.rule={list:{inCellDropDown:true,source:"=OSPrFactor"}}; await ctx.sync(); }catch(e2){} }
       /* 입력 칸 채우기 */
       var q="'"+ws.name.replace(/'/g,"''")+"'!$"+col+"$"+(r0+1)+":$"+col+"$"+(r0+nr);
-      cs.getRange("B20:C22").formulas=[["=SUM("+q+")","=COUNT("+q+")"],['=SUMIF('+q+',">"&B29)','=COUNTIF('+q+',">"&B29)'],['=-SUMIF('+q+',"<0")','=COUNTIF('+q+',"<0")']];
+      cs.getRange("B20:C22").formulas=[["=SUM("+q+")","=COUNT("+q+")"],(kt===pm? ['=SUMIF('+q+',">"&B29)','=COUNTIF('+q+',">"&B29)'] : ['=SUMIF('+q+',">'+kt+'")','=COUNTIF('+q+',">'+kt+'")']),['=-SUMIF('+q+',"<0")','=COUNTIF('+q+',"<0")']];
       cs.getRange("B23:C23").values=[[0,0]];
       cs.getRange("B28").values=[[mm||""]]; cs.getRange("B29").values=[[pm]];
       cs.getRange("B34").values=[[irmm]];
@@ -897,8 +900,8 @@ async function makeMus(){
         if(keys.length||negs.length){
           var shs=ctx.workbook.worksheets; shs.load("items/name"); await ctx.sync();
           var used={}; shs.items.forEach(function(x){ used[x.name]=1; }); var base="MUS_전수항목", nmL=base, kx=2; while(used[nmL]){ nmL=base+"_"+kx; kx++; }
-          var ls=shs.add(nmL); var rowsL=[["MUS 전수 테스트 대상 (표본에서 뺀 항목)","","",""],["원장: "+ws.name+"!"+col+(r0+1)+":"+col+(r0+nr)+", PM "+fmt(pm),"","",""],["구분","원장 칸","내용","금액"]];
-          keys.sort(function(a,b){return b.v-a.v;}).forEach(function(k){ rowsL.push(["Key item (PM 초과)",col+k.row,k.d,k.v]); });
+          var ls=shs.add(nmL); var rowsL=[["MUS 전수 테스트 대상 (표본에서 뺀 항목)","","",""],["원장: "+ws.name+"!"+col+(r0+1)+":"+col+(r0+nr)+", PM "+fmt(pm)+(kt!==pm? ", Key item 기준 "+fmt(kt):""),"","",""],["구분","원장 칸","내용","금액"]];
+          keys.sort(function(a,b){return b.v-a.v;}).forEach(function(k){ rowsL.push(["Key item ("+fmt(kt)+" 초과)",col+k.row,k.d,k.v]); });
           rowsL.push(["Key item 합계 ("+keys.length+"건)","","",keys.reduce(function(a,k){return a+k.v;},0)]);
           negs.sort(function(a,b){return a.v-b.v;}).forEach(function(k){ rowsL.push(["음수",col+k.row,k.d,k.v]); });
           rowsL.push(["음수 합계 ("+negs.length+"건)","","",negs.reduce(function(a,k){return a+k.v;},0)]);
@@ -1416,7 +1419,7 @@ $("musGo").addEventListener("click",makeMus);
 $("rfScan").addEventListener("click",rfScan); $("rfGo").addEventListener("click",rfGo); $("rfUndo").addEventListener("click",rfUndo);
 $("rfList").addEventListener("click",function(e){ var b=e.target.closest("button"); if(b) go(b.dataset.sh,b.dataset.ad); });
 ["rfTxt","rfOne","rfEnd","rfNum"].forEach(function(id){ $(id).addEventListener("change",function(){ $("rfGo").disabled=true; }); });
-["musPM","musM"].forEach(function(id){ $(id).addEventListener("input",function(){ var v=this.value.replace(/[^\d]/g,""); this.value=v? Number(v).toLocaleString("en-US") : ""; }); });
+["musPM","musM","musKey"].forEach(function(id){ $(id).addEventListener("input",function(){ var v=this.value.replace(/[^\d]/g,""); this.value=v? Number(v).toLocaleString("en-US") : ""; }); });
 ["musIRMM","musTOC","musSAP","musOSP","musDAT"].forEach(function(id){ $(id).addEventListener("change",musRDraw); });
 musRDraw();
 $("popOk").addEventListener("click",function(){ $("pop").hidden=true; });
