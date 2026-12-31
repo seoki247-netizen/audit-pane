@@ -315,9 +315,9 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
     </div>
     <div class="sect">
       <div class="lab">선택한 범위 숫자 정리</div>
-      <div class="act" id="fix"><button class="sec" data-fix="num">글자를 숫자로</button><button class="sec" data-fix="neg">부호 반전</button><button class="sec" data-fix="div">천원으로 ÷1,000</button><button class="sec" data-fix="mul">원으로 ×1,000</button></div>
+      <div class="act" id="fix"><button class="sec" data-fix="num">글자를 숫자로</button><button class="sec" data-fix="neg">부호 반전</button><button class="sec" data-fix="div" title="=ROUND(금액/1000,0) 수식으로 바꿉니다. 소수점 아래는 반올림합니다.">천원으로 ROUND(÷1,000)</button><button class="sec" data-fix="mul">원으로 ×1,000</button></div>
       <div class="act"><button class="sec" id="fixUndo" disabled>방금 한 정리 되돌리기</button></div>
-      <div class="hint">수식, 날짜, 비율 칸은 건드리지 않습니다. 엑셀의 실행 취소(Ctrl+Z)로는 되돌릴 수 없어 되돌리기 단추를 둡니다.</div>
+      <div class="hint">천원으로는 =ROUND(금액/1000,0) 수식을 걸어 소수점 아래를 반올림합니다. 부호 반전, 천원으로, 원으로는 수식 칸에도 적용됩니다(원래 수식을 감쌉니다). 날짜, 비율 칸은 건드리지 않습니다. 엑셀의 실행 취소(Ctrl+Z)로는 되돌릴 수 없어 되돌리기 단추를 둡니다.</div>
     </div>
     <div class="tf"><span>행 삭제, 이월 전 사본은 감사도구 탭에 있습니다</span></div>
   </section>
@@ -1020,10 +1020,17 @@ function parseNum(s){
   var n=parseFloat(t); return neg? -n : n;
 }
 function plainFmt(f){ var t=String(f).replace(/\[[^\]]*\]/g,"").replace(/"[^"]*"/g,""); return !/[ymdhs%]/i.test(t); }
+/* 천원 ROUND 수식 다루기 */
+function fxNum(x){ var t=String(x); if(/e/i.test(t)) t=x.toFixed(0); return t; }
+function fxWrapped(f){ var m=/^=ROUND\((.+)\/1000,0\)$/.exec(f); if(!m) return null; var a=m[1];
+  if(/^-?\d+(\.\d+)?$/.test(a)) return {num:parseFloat(a)};
+  if(a.charAt(0)==="("){ var d=0; for(var k=0;k<a.length;k++){ var ch=a.charAt(k); if(ch==="(") d++; else if(ch===")"){ d--; if(d===0) return k===a.length-1? {f:"="+a.slice(1,-1)} : null; } } }
+  return null; }
+function fxNegInner(f){ if(f.slice(0,3)!=="=-(") return null; var a=f.slice(2), d=0; for(var k=0;k<a.length;k++){ var ch=a.charAt(k); if(ch==="(") d++; else if(ch===")"){ d--; if(d===0) return k===a.length-1? a.slice(1,-1) : null; } } return null; }
 async function fixSel(kind){
   if(!S.inExcel) return;
   try{
-    var n=0, skip=0, big=false;
+    var n=0, skip=0, big=false, same=0, nfx=0;
     await Excel.run(async function(ctx){
       var r=ctx.workbook.getSelectedRange(); r.load("address,cellCount"); var ws=r.worksheet; ws.load("name"); await ctx.sync();
       if(r.cellCount>200000){ big=true; return; }
@@ -1032,7 +1039,14 @@ async function fixSel(kind){
       var nv=f.map(function(row){return row.slice();}), nn=nf.map(function(row){return row.slice();});
       for(var i=0;i<v.length;i++) for(var j=0;j<v[i].length;j++){
         var x=v[i][j];
-        if(typeof f[i][j]==="string" && f[i][j].charAt(0)==="="){ if(x!=="") skip++; continue; }
+        if(typeof f[i][j]==="string" && f[i][j].charAt(0)==="="){
+          /* 수식 칸: 결과가 숫자일 때만 원래 수식을 감싼다 */
+          if(kind==="num" || typeof x!=="number" || !plainFmt(nf[i][j])){ if(x!=="") skip++; continue; }
+          var fo=f[i][j], w=fxWrapped(fo), body="("+fo.slice(1)+")";
+          if(kind==="div"){ if(w){ same++; continue; } nv[i][j]="=ROUND("+body+"/1000,0)"; }
+          else if(kind==="mul"){ nv[i][j]= w? (w.f!==undefined? w.f : w.num) : "="+body+"*1000"; }
+          else { var un=fxNegInner(fo); nv[i][j]= un!==null? "="+un : "=-"+body; }
+          n++; nfx++; continue; }
         if(kind==="num"){
           if(typeof x!=="string" || !x.trim()) continue;
           var p=parseNum(x); if(p===null) continue;
@@ -1040,7 +1054,7 @@ async function fixSel(kind){
         }else{
           if(typeof x!=="number" || x===0) continue;
           if(!plainFmt(nf[i][j])){ skip++; continue; }
-          nv[i][j]= kind==="neg"? -x : kind==="div"? x/1000 : x*1000; n++;
+          nv[i][j]= kind==="neg"? -x : kind==="div"? "=ROUND("+fxNum(x)+"/1000,0)" : x*1000; n++;
         }
       }
       if(!n) return;
@@ -1049,8 +1063,8 @@ async function fixSel(kind){
       r.formulas=nv; await ctx.sync();
     });
     $("fixUndo").disabled=!S.undo;
-    var nm={num:"숫자로 바꿨습니다",neg:"부호를 바꿨습니다",div:"1,000 으로 나눴습니다",mul:"1,000 을 곱했습니다"}[kind];
-    $("msg").textContent = big? "선택한 범위가 너무 큽니다(20만 칸 초과)." : n? fmt(n)+"칸을 "+nm+"."+(skip? " 수식, 날짜, 비율 "+fmt(skip)+"칸은 그대로 뒀습니다.":"") : "바꿀 칸이 없습니다."+(skip? " (수식, 날짜, 비율 "+fmt(skip)+"칸 제외)":"");
+    var nm={num:"숫자로 바꿨습니다",neg:"부호를 바꿨습니다",div:"=ROUND(금액/1000,0) 으로 바꿨습니다",mul:"1,000 을 곱했습니다"}[kind];
+    $("msg").textContent = big? "선택한 범위가 너무 큽니다(20만 칸 초과)." : n? fmt(n)+"칸을 "+nm+(nfx? " (수식 칸 "+fmt(nfx)+"개 포함)":"")+"."+(same? " 이미 천원 ROUND 인 "+fmt(same)+"칸은 그대로 뒀습니다.":"")+(skip? " 글자, 날짜, 비율 "+fmt(skip)+"칸은 그대로 뒀습니다.":"") : "바꿀 칸이 없습니다."+(same? " (이미 천원 ROUND 인 "+fmt(same)+"칸)":"")+(skip? " (글자, 날짜, 비율 "+fmt(skip)+"칸 제외)":"");
   }catch(e){ $("msg").textContent="바꾸지 못했습니다: "+(e.message||e); }
 }
 async function fixUndo(){
