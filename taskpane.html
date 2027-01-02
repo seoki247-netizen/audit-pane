@@ -296,6 +296,7 @@ mark{background:#fff2a8;color:inherit;border-radius:2px}
       <div class="mrow"><label for="musOSP">다른 OSP 확신</label><select id="musOSP" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"><option value="0">없음</option><option value="0.5">0.5</option><option value="1.0">1.0</option><option value="1.5">1.5</option><option value="2.0">2.0</option><option value="2.5">2.5</option></select></div>
       <div class="mrow"><label for="musDAT">DAT 확신</label><select id="musDAT" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"><option value="0">없음</option><option value="0.5">0.5</option><option value="1.0">1.0</option><option value="1.5">1.5</option><option value="2.0">2.0</option><option value="2.5">2.5</option></select></div>
       <div class="mrow"><label for="musR">R-factor</label><select id="musR" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff"></select></div>
+      <div class="mrow"><label for="musMult">표본 배수</label><select id="musMult" style="flex:1;min-width:0;font:inherit;height:30px;border:1px solid #d1d1d1;border-bottom-color:#8a8a8a;border-radius:4px;padding:0 6px;background:#fff" title="양식 54행: 추출 방법이 모집단 변동성을 반영하는지. MUS 는 반영하는 방법이라 양식 Note 2 는 1배(Yes)를 고르게 합니다."><option value="1">1배 (MUS 가 변동성 반영)</option><option value="1.25">1.25배 (변동성 미반영)</option></select></div>
       <div class="hint" id="musRInfo" style="padding:6px 12px 0"></div>
       <div class="act" style="padding-top:8px"><button class="pri" id="musGo">MUS 조서 만들기</button><button class="sec" id="musPick">양식 등록</button><input type="file" id="musFile" accept=".xlsx,.xlsm" hidden></div>
       <div class="hint" id="musTplInfo" style="padding-top:0"></div>
@@ -788,13 +789,13 @@ function musRDraw(){
   $("musRInfo").textContent=msg;
 }
 function musNum(id){ return parseFloat($(id).value.replace(/[^\d.]/g,""))||0; }
-function musStart(tot,r,pm){ var n=Math.ceil(tot*r/pm-1e-9); if(!(n>0)) return 0; var iv=tot/n; return Math.floor(Math.random()*iv); }
+function musStart(tot,r,pm,mult){ var n=Math.ceil((tot*r/pm)*(mult||1)-1e-9); if(!(n>0)) return 0; var iv=tot/n; return Math.floor(Math.random()*iv); }
 async function makeMus(){
   var info=$("musInfo"); info.hidden=false; $("musCopy").hidden=true; S.mus=null;
   var stop0=function(m){ info.innerHTML='<b style="color:var(--red)">조서를 만들지 않았습니다.</b> '+esc(m); popup("bad","조서를 만들지 않았습니다",esc(m)); };
   if(!S.inExcel){ stop0("엑셀 안에서 열었을 때 쓸 수 있습니다."); return; }
   var tpl=musTpl(); if(!tpl){ stop0("법인 양식 파일을 먼저 등록해 주세요."); return; }
-  var pm=musNum("musPM"), mm=musNum("musM"), irmm=$("musIRMM").value, rf=parseFloat($("musR").value);
+  var pm=musNum("musPM"), mm=musNum("musM"), irmm=$("musIRMM").value, rf=parseFloat($("musR").value), mult=parseFloat($("musMult").value)||1;
   if(!pm){ stop0("수행중요성(PM)을 넣어 주세요."); return; }
   var kt=musNum("musKey")||pm;
   if(kt>pm){ stop0("Key item 기준 금액("+fmt(kt)+")이 PM("+fmt(pm)+")보다 큽니다. 법인 지침은 PM 초과 또는 PM 보다 낮은 기준을 쓰게 하니, PM 이하로 넣거나 비워 주세요."); return; }
@@ -871,9 +872,9 @@ async function makeMus(){
       cs.getRange("B34").values=[[irmm]];
       cs.getRange("B36").values=[[musLabel("musTOC")]]; cs.getRange("B38").values=[[musLabel("musSAP")]]; cs.getRange("B40").values=[[musLabel("musOSP")]]; cs.getRange("B42").values=[[musLabel("musDAT")]];
       cs.getRange("C48").values=[[rf]];
-      cs.getRange("B54").values=[["Yes (no multiplier needed)"]]; cs.getRange("B62").values=[["Monetary Unit"]];
+      cs.getRange("B54").values=[[mult===1.25? "No (need multiplier) " : "Yes (no multiplier needed)"]]; cs.getRange("B62").values=[["Monetary Unit"]];
       for(i=0;i<n;i+=5000){ var part=items.slice(i,i+5000).map(function(it){ return [col+it.row, it.d, it.v]; }); cma.getRangeByIndexes(7+i,1,part.length,3).values=part; await ctx.sync(); }
-      cma.getRange("B5").values=[[musStart(tot,rf,pm)]];
+      cma.getRange("B5").values=[[musStart(tot,rf,pm,mult)]];
       cma.getRange("B"+rec).formulas=[["=H"+last]];
       cs.activate(); await ctx.sync();
       var o1=cs.getRange("C56:C59"), o2=cs.getRange("B26"), o3=cma.getRange("B4:B5"), o4=cma.getRange("D3"), o5=cma.getRangeByIndexes(7,5,n,1), o6=cma.getRange("B"+(rec+3)), o7=cs.getRange("B20:C22");
@@ -919,8 +920,8 @@ async function makeMus(){
       S.mus={sh:made.map(function(s){return s.name;}), src:ws.name+"!"+col+(r0+1)+":"+col+(r0+nr), pick:pick, iv:o3.values[0][0], st:o3.values[1][0]};
       info.innerHTML="<b>"+esc(cs.name)+", "+esc(cma.name)+"</b> 시트를 법인 양식 그대로 넣고 입력 칸만 채웠습니다.<br>모집단 "+num(o7.values[0][0])+" ("+num(o7.values[0][1])+"건), Key item "+num(o7.values[1][1])+"건, 음수 "+num(o7.values[2][1])+"건, Sampled balance "+num(o2.values[0][0])+"<br>표본크기 "+num(o1.values[0][0])+"건, 표본간격 "+num(o3.values[0][0])+", Random start "+num(o3.values[1][0])+", 선정 항목 "+fmt(pick.length)+"개"
         +(warn.length? "<br><b>확인 필요</b>: "+warn.map(esc).join(" ") : "")+(markCol? "<br>원장 "+markCol+"열에 구분(Key item, 음수, 표본)을 표시했습니다." : "")+(listName? "<br>Key item "+keys.length+"건, 음수 "+negs.length+"건은 <b>"+esc(listName)+"</b> 시트에 모았습니다." : "")
-        +"<br>IRMM "+esc(irmm)+", TOC "+esc(musLabel("musTOC"))+", SAP "+esc(musLabel("musSAP"))+", 다른 OSP "+esc(musLabel("musOSP"))+", DAT "+esc(musLabel("musDAT"))+", R-factor "+rf+" 을 넣었습니다. 양식 시트에서 바꾸면 다시 계산됩니다.";
-      info.innerHTML+="<br><b>직접 작성할 칸</b>: "+esc(cs.name)+" 시트 10행(이 표본 방법이 적절한 이유와 추출 방법)"+(spc||musLabel("musTOC")!=="None"||musLabel("musSAP")!=="None"||musLabel("musOSP")!=="None"||musLabel("musDAT")!=="None"? ", 44행 Comments(수행한 다른 절차"+(spc? "와 R-factor "+rf+" 을 고른 근거":"")+")" : "")+". 음수 항목과 Key item 은 따로 테스트해야 합니다.";
+        +"<br>IRMM "+esc(irmm)+", TOC "+esc(musLabel("musTOC"))+", SAP "+esc(musLabel("musSAP"))+", 다른 OSP "+esc(musLabel("musOSP"))+", DAT "+esc(musLabel("musDAT"))+", R-factor "+rf+", 표본 배수 "+mult+"배 를 넣었습니다. 양식 시트에서 바꾸면 다시 계산됩니다.";
+      info.innerHTML+="<br><b>직접 작성할 칸</b>: "+esc(cs.name)+" 시트 10행(이 표본 방법이 적절한 이유와 추출 방법)"+(spc||musLabel("musTOC")!=="None"||musLabel("musSAP")!=="None"||musLabel("musOSP")!=="None"||musLabel("musDAT")!=="None"? ", 44행 Comments(수행한 다른 절차"+(spc? "와 R-factor "+rf+" 을 고른 근거":"")+")" : "")+". 음수 항목과 Key item 은 따로 테스트해야 합니다."+(mult===1.25? "<br>표본 배수를 1.25배로 골랐습니다. 양식 Note 2 는 MUS 처럼 변동성을 반영하는 추출 방법이면 1배를 고르게 하니, 1.25배로 한 이유를 조서에 적어 두세요." : "");
       popup(warn.length? "bad":"ok", warn.length? "조서를 만들었습니다 (확인 필요 "+warn.length+"건)" : "조서를 만들었습니다", info.innerHTML);
       $("musCopy").hidden=!pick.length;
     });
